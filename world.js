@@ -10,6 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Tree, TreePreset } from './ez-tree.js';
 
 const ASSET = 'street/';
 const stage = window.__stage || { prog: 0 };
@@ -37,7 +38,7 @@ const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const scene = new THREE.Scene();
 const FOG = new THREE.Color('#b98a8c');
 scene.fog = new THREE.FogExp2(FOG, 0.0105);
-const camera = new THREE.PerspectiveCamera(50, W / H, 0.08, 520);
+const camera = new THREE.PerspectiveCamera(50, W / H, 0.15, 520);
 
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType }));
 composer.addPass(new RenderPass(scene, camera));
@@ -255,8 +256,8 @@ const Z0 = 16, Z1 = -214, ROAD = 3.5, FRONT = 6, ROWS_END = -228;   // the road 
   for (let z = Z0 - 2; z > Z1; z -= 6) { const d = new THREE.PlaneGeometry(0.12, 3); d.rotateX(-Math.PI / 2); d.translate(0, 0.006, z); metresUV(d, 1); put('paint', d); }   // dashed centre line
   for (const s of [-1, 1]) {
     put('pave', box(FRONT - ROAD, 0.15, Z0 - Z1, s * (ROAD + FRONT) / 2, 0.075, (Z0 + Z1) / 2, { tile: 2.4 }));
-    { const k = box(0.16, 0.16, Z0 - Z1, s * (ROAD + 0.08), 0.08, (Z0 + Z1) / 2), p = k.attributes.position, uv = k.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) / 2, p.getY(i)); put('kerb', k); }   // black-and-yellow every metre, on top and face
-    put('dark', box(0.25, 0.05, Z0 - Z1, s * (ROAD - 0.15), 0.02, (Z0 + Z1) / 2));                     // the storm-drain gap
+    { const k = box(0.18, 0.18, Z0 - Z1, s * (ROAD + 0.07), 0.09, (Z0 + Z1) / 2), p = k.attributes.position, uv = k.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) / 2, p.getY(i)); put('kerb', k); }   // black-and-yellow every metre, on top and face
+    put('dark', box(0.25, 0.05, Z0 - Z1, s * (ROAD - 0.16), 0.02, (Z0 + Z1) / 2));                     // the storm-drain gap
   }
 }
 
@@ -316,7 +317,7 @@ function building(side, zA, zB, opts = {}) {
       const lit = rnd() < 0.42; (lit ? winLit : winDark).push([dummy.matrix.clone(), lit ? pick(['#ffd08a', '#ffe7bd', '#e6f2ff', '#ffc070']) : null]);
       put('concrete', box(0.55, 0.08, ww + 0.4, fx - side * 0.27, y + 0.85, z, { tile: 2 }));
       put('dark', box(0.02, 1.47, ww + 0.12, fx - side * 0.005, y, z));                // frame, just behind the glass
-      if (rnd() < 0.3) {                                                                  // a small balcony with a rail
+      if (f > 1 && rnd() < 0.3) {                                                         // a small balcony with a rail (never on the first floor: the signboards are there)
         put('concrete', box(1.0, 0.12, ww + 0.8, fx - side * 0.5, y - 0.8, z, { tile: 2 }));
         put('rail', box(0.04, 0.9, ww + 0.8, fx - side * 0.98, y - 0.3, z)); put('rail', box(0.04, 0.04, ww + 0.8, fx - side * 0.98, y + 0.15, z));
       }
@@ -364,55 +365,55 @@ for (const side of [1, -1]) for (let z = Z0 - (side > 0 ? 2 : 10); z > Z1; z -= 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#161214', transparent: true, opacity: 0.85 })));
 }
-// rain trees: wide umbrella canopies that lean over the road
+// street trees: the portfolio's EZ-Tree species (ash and oak, real bark and leaf textures), grown once and instanced
 {
-  const leaves = [], canopies = [];
-  const greens = ['#2f4a23', '#3a5a2a', '#466b2f', '#2a3f1f', '#53733a'];
-  for (const side of [1, -1]) for (let z = Z0 - (side > 0 ? 11 : 3); z > Z1; z -= 21 + rnd() * 9) {
+  const SPECIES = [
+    { preset: 'Ash Large', seed: 3, leaf: 'ash', tweak: { 'branch.start.1': 0.5, 'leaves.count': 9 } },
+    { preset: 'Oak Medium', seed: 5, leaf: 'oak', tweak: { 'branch.start.1': 0.45 } },
+    { preset: 'Ash Medium', seed: 11, leaf: 'ash', tweak: { 'branch.start.1': 0.42 } },
+  ];
+  const BARK = new THREE.MeshStandardMaterial({ map: tex('bark_oak_color.jpg', true), normalMap: tex('bark_oak_normal.jpg'), roughnessMap: tex('bark_oak_roughness.jpg'), color: '#a8998b' });
+  const LEAF = {}, LDEPTH = {};
+  for (const l of ['ash', 'oak']) {
+    const t = tex(`leaf_${l}.png`, true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    LEAF[l] = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.36, side: THREE.DoubleSide, color: new THREE.Color(l === 'oak' ? '#86925f' : '#8f9867'), roughness: 0.8 });
+    LDEPTH[l] = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.4 });
+  }
+  function grow(sp) {
+    const t = new Tree(), o = t.options; o.copy(structuredClone(TreePreset[sp.preset])); o.seed = sp.seed;
+    for (const key in sp.tweak) { const [a, b, c] = key.split('.'); if (c !== undefined) o[a][b][c] = sp.tweak[key]; else o[a][b] = sp.tweak[key]; }
+    if (small()) { o.leaves.count = Math.max(2, Math.round(o.leaves.count * 0.6)); o.leaves.size *= 1.25; for (const k in o.branch.sections) o.branch.sections[k] = Math.max(1, Math.round(o.branch.sections[k] * 0.7)); }
+    t.generate();
+    const bg = t.branchesMesh.geometry, lg = t.leavesMesh.geometry, bb = new THREE.Box3();
+    bg.computeBoundingBox(); bb.copy(bg.boundingBox); if (lg.attributes.position) { lg.computeBoundingBox(); bb.union(lg.boundingBox); }
+    const s = 1 / Math.max(0.001, bb.max.y); bg.scale(s, s, s); if (lg.attributes.position) lg.scale(s, s, s);
+    const ts = o.bark.textureScale || { x: 1, y: 1 }, uv = bg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ts.x, uv.getY(i) / ts.y);
+    if (lg.attributes.position) {                       // leaf normals point out of the crown, so the canopy shades as one soft mass
+      const p = lg.attributes.position, n = new Float32Array(p.count * 3), v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { v.set(p.getX(i), (p.getY(i) - 0.65) * 0.7, p.getZ(i)).normalize(); n.set([v.x, v.y, v.z], i * 3); }
+      lg.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+    }
+    t.branchesMesh.material.dispose(); t.leavesMesh.material.dispose();
+    sp.bGeo = bg; sp.lGeo = lg.attributes.position ? lg : null;
+  }
+  SPECIES.forEach(grow);
+  const spots = SPECIES.map(() => []);
+  for (const side of [1, -1]) for (let z = Z0 - (side > 0 ? 11 : 3); z > Z1 + 2; z -= 19 + rnd() * 9) {
     if (inRes(side, z, 4)) continue;                                          // keep every stop's front clear
-    const x = side * (ROAD + 1.1), lean = -side * (0.15 + rnd() * 0.1), hT = 3.6 + rnd() * 1.2;
-    const tr = new THREE.CylinderGeometry(0.2, 0.34, hT, 8); tr.translate(0, hT / 2, 0); tr.rotateZ(lean); tr.translate(x, 0, z); put('bark', tr);
-    const top = new THREE.Vector3(x - Math.sin(lean) * hT, hT, z);
-    for (let b = 0; b < 3; b++) {
-      const a = b / 3 * Math.PI * 2 + rnd(), L = 2.2 + rnd() * 1.4, br = new THREE.CylinderGeometry(0.07, 0.15, L, 6); br.translate(0, L / 2, 0); br.rotateZ(0.9 + rnd() * 0.3); br.rotateY(a); br.translate(top.x, top.y - 0.2, top.z); put('bark', br);
-    }
-    const cx = top.x - side * 1.4, n = 6 + ((rnd() * 3) | 0);
-    canopies.push({ x: cx, y: hT + 2.0, z, side });
-    for (let k = 0; k < n; k++) {
-      const a = rnd() * Math.PI * 2, d = rnd() * 2.6, r = 0.95 + rnd() * 0.9;
-      const s = new THREE.IcosahedronGeometry(r, 3), p = s.attributes.position;
-      for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), m = 1 + (Math.sin(v.x * 2.3 + k) * Math.cos(v.z * 2.1 + k) * 0.12 + Math.sin(v.x * 7.1 + v.y * 5.3) * 0.04); p.setXYZ(i, v.x * m, v.y * m * 0.62, v.z * m); }
-      s.computeVertexNormals(); s.translate(cx + Math.cos(a) * d, hT + 1.4 + rnd() * 1.2, z + Math.sin(a) * d); tint(s, pick(greens)); delete s.attributes.uv;
-      { const c = s.attributes.color, q = s.attributes.position; for (let i = 0; i < c.count; i++) { const f = 0.8 + 0.4 * (0.5 + 0.5 * Math.sin(q.getX(i) * 9.7 + q.getY(i) * 7.3 + q.getZ(i) * 5.1)); c.setXYZ(i, c.getX(i) * f, c.getY(i) * f, c.getZ(i) * f); } }
-      leaves.push(s);
-    }
+    const k = rnd() < 0.5 ? 0 : rnd() < 0.5 ? 1 : 2, h = 10 + rnd() * 4;
+    dummy.position.set(side * (ROAD + 1.15), 0.15, z); dummy.rotation.set(0, rnd() * Math.PI * 2, -side * 0.04); dummy.scale.setScalar(h); dummy.updateMatrix();
+    spots[k].push(dummy.matrix.clone());
   }
-  mesh(mergeGeometries(leaves), M.leaf, scene, true, true);
-  // lacy outer canopy: crossed cards painted with small rain-tree leaflets
-  const leafTex = canvasTex(256, 256, (x, w, h) => {
-    const r = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(42);
-    for (let i = 0; i < 26; i++) {                       // twigs, each with paired leaflets
-      const a = r() * Math.PI * 2, len = 40 + r() * 60, ox = w / 2 + Math.cos(a) * r() * 50, oy = h / 2 + Math.sin(a) * r() * 50;
-      for (let k = 0; k < 9; k++) for (const sgn of [-1, 1]) {
-        const t = k / 9, px = ox + Math.cos(a) * len * t, py = oy + Math.sin(a) * len * t, la = a + sgn * 1.1;
-        x.save(); x.translate(px + Math.cos(la) * 6, py + Math.sin(la) * 6); x.rotate(la);
-        x.fillStyle = `hsl(${92 + r() * 30},${38 + r() * 20}%,${24 + r() * 22}%)`; x.beginPath(); x.ellipse(0, 0, 8 + r() * 4, 3.4, 0, 0, 7); x.fill(); x.restore();
-      }
+  SPECIES.forEach((sp, k) => {
+    if (!spots[k].length) return;
+    const br = new THREE.InstancedMesh(sp.bGeo, BARK, spots[k].length); br.castShadow = br.receiveShadow = true;
+    spots[k].forEach((m, i) => br.setMatrixAt(i, m)); scene.add(br);
+    if (sp.lGeo) {
+      const lv = new THREE.InstancedMesh(sp.lGeo, LEAF[sp.leaf], spots[k].length); lv.castShadow = true; lv.receiveShadow = true; lv.customDepthMaterial = LDEPTH[sp.leaf];
+      spots[k].forEach((m, i) => lv.setMatrixAt(i, m)); scene.add(lv);
     }
-  }, { srgb: true });
-  leafTex.wrapS = leafTex.wrapT = THREE.ClampToEdgeWrapping;
-  const cards = [], q = new THREE.Quaternion(), e = new THREE.Euler();
-  for (const c of canopies) for (let i = 0; i < 170; i++) {
-    const u = rnd() * Math.PI * 2, v = Math.acos(2 * rnd() - 1), rr = Math.cbrt(rnd());
-    const px = c.x + Math.sin(v) * Math.cos(u) * 4.2 * rr, py = c.y + Math.cos(v) * 1.5 * rr + 0.3, pz = c.z + Math.sin(v) * Math.sin(u) * 4.2 * rr;
-    const g = new THREE.PlaneGeometry(1.5 + rnd() * 0.8, 1.5 + rnd() * 0.8);
-    e.set((rnd() - 0.5) * 2.4, rnd() * Math.PI, (rnd() - 0.5) * 2.4); g.applyQuaternion(q.setFromEuler(e)); g.translate(px, py, pz);
-    const top = (py - c.y + 1.5) / 3; tint(g, new THREE.Color().setHSL(0.24 + rnd() * 0.05, 0.35, 0.33 + top * 0.25));
-    cards.push(g);
-  }
-  M.leafCard = new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.85, envMapIntensity: 0.35 });
-  const lc = mesh(mergeGeometries(cards), M.leafCard, scene, true, true);
-  lc.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: leafTex, alphaTest: 0.5 });
+  });
+  M.leaf = LEAF.ash;
 }
 
 /* ---------- far end: a hazy skyline so the street never just stops ---------- */
@@ -643,7 +644,7 @@ function menuTex(title, rows, note, accent) {
   fontsReady.then(() => t.userData.redraw()); return t;
 }
 const facing = (geo, s) => { geo.rotateY(-s * Math.PI / 2); return geo; };
-const glowMat = t => new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.75, roughness: 0.45 });
+const glowMat = t => new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.6, roughness: 0.8 });
 
 /* ---------- an open-fronted shop like Bun Kumar, on either side ---------- */
 function openShop(st, cfg) {
@@ -719,7 +720,7 @@ function openShop(st, cfg) {
   const tarp = new THREE.BoxGeometry(1.4, 0.02, 2.4); tarp.rotateZ(s * 0.18); tarp.translate(X - s * 0.1, 2.5, zc); mesh(tarp, new THREE.MeshStandardMaterial({ map: tarpT, roughness: 0.8 }), g);
   const sp = facing(new THREE.PlaneGeometry(2.0, 0.48), s); sp.translate(X - s * 0.62, 2.18, zc);
   mesh(sp, glowMat(shopSign('WRAPUNZEL ROLLS', 'CHICKEN · PANEER · EGG · DOUBLE EGG', '#f2c230', '#d99a18', '#3b1a08', '#5a2a0c', 1400, 340)), g, false);
-  bulb(g, X - s * 0.1, 2.2, zc + 0.2); addLight(X - s * 0.6, 2.3, zc, '#ffcf8e', 3.2, 6);
+  bulb(g, X + s * 0.25, 2.2, zc + 0.6); addLight(X - s * 1.0, 2.1, zc, '#ffcf8e', 2.6, 6);
   EXTRA_CHAIRS.push([s * 5.5, 0.15, zc + 1.9, -1.2], [s * 5.4, 0.15, zc - 2.1, -2.3]);
 }
 
@@ -750,7 +751,7 @@ function openShop(st, cfg) {
   const sg = facing(new THREE.PlaneGeometry(2.3, 0.36), s); sg.translate(s * 4.47, 1.96, zc - 0.05);
   mesh(sg, new THREE.MeshStandardMaterial({ map: sachT, alphaTest: 0.5, transparent: false, roughness: 0.5, side: THREE.DoubleSide }), g, false);
   mesh(box(0.06, 0.05, 1.8, s * 5.6, 2.32, zc), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.3, 2.4, 2.5) }), g, false, false);
-  addLight(s * 4.9, 2.1, zc, '#ffe2b8', 6, 7); addLight(s * 5.4, 1.45, zc + 0.55, '#5aa8ff', 1.2, 2.5, true);
+  addLight(s * 4.6, 2.1, zc, '#ffe2b8', 4, 7); addLight(s * 5.4, 1.4, zc + 0.55, '#5aa8ff', 0.35, 1.6, true);
   EXTRA_STOOLS.push([s * 4.95, 0.15, zc + 2.0, 0.3, 2.2], [s * 4.35, 0.15, zc - 1.9, 1.4, 2.2], [s * 5.25, 0.15, zc - 2.45, 2.2, 2.2]);
 }
 
@@ -776,15 +777,175 @@ function openShop(st, cfg) {
   const roof = new THREE.BoxGeometry(1.25, 0.03, 2.2); roof.translate(X, 2.39, zc); const ruv = metresUV(roof, 1.2).attributes.uv; for (let i = 0; i < ruv.count; i++) ruv.setXY(i, ruv.getY(i), ruv.getX(i));
   mesh(tint(roof, '#a3362e'), M.iron, g);
   const sp = facing(new THREE.PlaneGeometry(1.9, 0.44), s); sp.translate(X - s * 0.47, 2.15, zc);
-  mesh(sp, glowMat(shopSign('NOODLE NAWAB', 'HAKKA · SCHEZWAN · FRIED RICE · FRIES', '#141414', '#0a0a0a', '#ff5a3c', '#ffd8a8', 1400, 325)), g, false);
-  mesh(box(0.06, 0.05, 1.7, X, 2.34, zc), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.3, 2.4, 2.5) }), g, false, false);
+  { const nm = glowMat(shopSign('NOODLE NAWAB', 'HAKKA · SCHEZWAN · FRIED RICE · FRIES', '#141414', '#0a0a0a', '#ff6a48', '#ffe2bc', 1400, 325)); nm.emissiveIntensity = 0.45; nm.roughness = 0.9; mesh(sp, nm, g, false); }
   const fries = soggyFries(); fries.scale.setScalar(1.8); fries.position.set(X - s * 0.25, 1.38, zc - 0.75); g.add(fries);
-  addLight(X - s * 0.5, 2.15, zc, '#ffe6c4', 4, 7); addLight(X - s * 0.1, 1.7, zc + 0.5, '#ff8a3a', 1.8, 3.5, true);
+  addLight(X - s * 1.2, 1.9, zc, '#ffe6c4', 3, 6); addLight(X - s * 0.1, 1.7, zc + 0.5, '#ff8a3a', 1.2, 3, true);
   EXTRA_CHAIRS.push([s * 5.55, 0.15, zc + 1.8, -1.0], [s * 5.6, 0.15, zc - 1.9, -2.0]);
 }
 
 /* =====================================================================
-   AURUM. The street ends at its forecourt. Espresso and gold, a glass front, seven LED menu panels behind the counter
+   PEOPLE. Original, simple figures. Each is five meshes on one shared material (body + head merged with vertex colours,
+   then two arms and two legs that can swing), so a street full of them stays cheap on phones.
+   Front is -z in a person's own space; faceTo() turns them toward a point.
+   ===================================================================== */
+const PERSON_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.4 });
+const SKIN = ['#8d5a3b', '#a86b45', '#c48a62', '#6e4630', '#b47a52'], HAIR = ['#14100d', '#1f1712', '#2b1d14'];
+function pc(geo, color) { return tint(geo.index ? geo.toNonIndexed() : geo, color); }
+function seg(a, b, r, color, out) {                 // a capsule between two points, coloured
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
+  const c = new THREE.CylinderGeometry(r, r, L, 10); c.applyQuaternion(q); c.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); out.push(pc(c, color));
+  for (const P of [A, B]) { const s = new THREE.SphereGeometry(r, 10, 7); s.translate(P.x, P.y, P.z); out.push(pc(s, color)); }
+}
+function blob(p, r, color, out, sc = [1, 1, 1], partial) {
+  const s = partial ? new THREE.SphereGeometry(r, 16, 12, 0, Math.PI * 2, 0, partial) : new THREE.SphereGeometry(r, 16, 12); s.scale(...sc); s.translate(...p); out.push(pc(s, color));
+}
+function merged(list) { const g = mergeGeometries(list.map(x => { x.deleteAttribute('uv'); return x; })); g.computeBoundingSphere(); return g; }
+/* look: { skin, shirt, pants, hair, style: 'short'|'long'|'bun'|'cap'|'bald', capColor, apron, moustache, shoes, sit } */
+function makePerson(look) {
+  const L = Object.assign({ skin: SKIN[0], shirt: '#2f6f8f', pants: '#2b2a33', hair: HAIR[0], style: 'short', shoes: '#e9e2d6' }, look);
+  const g = new THREE.Group(), body = [];
+  const sit = !!L.sit, hipY = sit ? 0.5 : 0.92;
+  // torso, neck, head
+  seg([0, hipY + 0.05, 0], [0, hipY + 0.4, -0.01], 0.15, L.shirt, body);
+  blob([0, hipY + 0.42, -0.01], 0.17, L.shirt, body, [1, 0.8, 0.78]);
+  if (L.apron) { const a = new THREE.BoxGeometry(0.26, 0.5, 0.02); a.translate(0, hipY + 0.05, -0.16); body.push(pc(a, L.apron)); }
+  if (L.logo) { const a = new THREE.BoxGeometry(0.06, 0.03, 0.01); a.translate(-0.07, hipY + 0.42, -0.165); body.push(pc(a, '#E4B666')); }
+  seg([0, hipY + 0.47, 0], [0, hipY + 0.56, -0.01], 0.048, L.skin, body);
+  const hy = hipY + 0.69;
+  blob([0, hy, -0.02], 0.12, L.skin, body);
+  for (const s of [-1, 1]) {
+    blob([s * 0.043, hy + 0.012, -0.132], 0.013, '#140c08', body);                                  // eyes
+    { const b = new THREE.BoxGeometry(0.035, 0.008, 0.01); b.translate(s * 0.045, hy + 0.045, -0.128); body.push(pc(b, L.hair)); }   // brows
+    blob([s * 0.118, hy, -0.02], 0.022, L.skin, body);                                               // ears
+  }
+  { const m = new THREE.TorusGeometry(0.028, 0.006, 5, 12, Math.PI); m.rotateZ(Math.PI); m.translate(0, hy - 0.035, -0.128); body.push(pc(m, '#5a2418')); }   // a small smile
+  if (L.moustache) { const m = new THREE.BoxGeometry(0.07, 0.014, 0.02); m.translate(0, hy - 0.018, -0.13); body.push(pc(m, L.moustache)); }
+  // hair
+  if (L.style !== 'bald') blob([0, hy + 0.015, 0.0], 0.127, L.hair, body, [1, 1, 1], Math.PI * 0.5);
+  if (L.style === 'long') { seg([0, hy + 0.02, 0.1], [0, hy - 0.26, 0.12], 0.06, L.hair, body); }
+  if (L.style === 'bun') blob([0, hy + 0.1, 0.1], 0.055, L.hair, body);
+  if (L.style === 'cap') { blob([0, hy + 0.03, 0.0], 0.13, L.capColor, body, [1, 1, 1], Math.PI * 0.45); const v = new THREE.BoxGeometry(0.17, 0.012, 0.1); v.translate(0, hy + 0.055, -0.14); body.push(pc(v, L.capColor)); }
+  if (L.style === 'bandana') { const b = new THREE.TorusGeometry(0.122, 0.022, 6, 20); b.rotateX(Math.PI / 2); b.translate(0, hy + 0.05, -0.01); body.push(pc(b, L.capColor)); }
+  const bm = new THREE.Mesh(merged(body), PERSON_MAT); bm.castShadow = true; g.add(bm);
+  // limbs: each its own pivot so it can swing
+  const limb = (pivot, parts) => { const o = new THREE.Group(); o.position.set(...pivot); const geo = []; parts.forEach(p => p(geo)); const m = new THREE.Mesh(merged(geo), PERSON_MAT); m.castShadow = true; o.add(m); g.add(o); return o; };
+  const arms = [-1, 1].map(s => limb([s * 0.2, hipY + 0.42, 0], [
+    geo => seg([0, 0, 0], [s * 0.04, -0.27, -0.02], 0.048, L.shirt, geo),
+    geo => seg([s * 0.04, -0.27, -0.02], [s * 0.04, -0.5, -0.06], 0.04, L.skin, geo),
+    geo => blob([s * 0.04, -0.53, -0.07], 0.044, L.skin, geo)]));
+  const legs = [-1, 1].map(s => limb([s * 0.09, hipY, 0], sit ? [
+    geo => seg([0, 0, 0], [0, 0, -0.4], 0.068, L.pants, geo), geo => seg([0, 0, -0.42], [0, -0.38, -0.44], 0.058, L.pants, geo),
+    geo => { const b = new THREE.BoxGeometry(0.1, 0.07, 0.2); b.translate(0, -0.45, -0.5); geo.push(pc(b, L.shoes)); }] : [
+    geo => seg([0, 0, 0], [0, -0.42, 0], 0.07, L.pants, geo), geo => seg([0, -0.42, 0], [0, -0.82, 0.01], 0.058, L.pants, geo),
+    geo => { const b = new THREE.BoxGeometry(0.1, 0.07, 0.2); b.translate(0, -0.87, -0.04); geo.push(pc(b, L.shoes)); }]));
+  g.userData = { arms, legs, head: hy, body: bm, phase: rnd() * 6 };
+  return g;
+}
+const faceTo = (o, x, z) => { o.rotation.y = Math.atan2(-(x - o.position.x), -(z - o.position.z)); };
+const pose = (o, p) => {   // p: { armL, armR } as [x, z] rotations (radians), raise arms for gestures
+  if (p.armL) o.userData.arms[0].rotation.set(p.armL[0], 0, p.armL[1] || 0);
+  if (p.armR) o.userData.arms[1].rotation.set(p.armR[0], 0, p.armR[1] || 0);
+};
+
+/* ---------- the pair at each stop: who stands where ---------- */
+const TALKERS = [];   // { stop, who: 's'|'c', person }
+{
+  const put2 = (stop, who, person, x, z, lookX, lookZ, basePose = {}) => { person.position.set(x, 0.15, z); faceTo(person, lookX, lookZ); pose(person, basePose); person.userData.base = basePose; scene.add(person); TALKERS.push({ stop, who, person }); };
+  const C = STOPS.map(st => st.z);
+  // 1 Bun Kumar: the owner in a red cap behind the counter; a customer at the counter turned half to the street
+  put2(0, 's', makePerson({ skin: SKIN[1], shirt: '#f3ede2', apron: '#b3261e', style: 'cap', capColor: '#c72a20', moustache: '#1b1410' }), FRONT + 1.95, C[0] + 0.2, FRONT - 1, C[0] + 1.5, { armL: [-0.5, 0.1], armR: [-0.5, -0.1] });
+  put2(0, 'c', makePerson({ skin: SKIN[2], shirt: '#3d5ba0', pants: '#22324a', style: 'short' }), FRONT + 0.5, C[0] - 1.3, FRONT + 1.9, C[0] + 2.5);
+  // 2 Steamy Sharma's (left side): the cook by the steamer; a customer in a mustard kurta
+  put2(1, 's', makePerson({ skin: SKIN[0], shirt: '#ffffff', apron: '#1f6b4f', style: 'short', moustache: '#1b1410' }), -(FRONT + 1.95), C[1] - 0.6, -(FRONT - 1), C[1] + 1.2, { armL: [-0.5, -0.1], armR: [-0.5, 0.1] });
+  put2(1, 'c', makePerson({ skin: SKIN[3], shirt: '#d9a23a', pants: '#e8e0cf', hair: HAIR[1], style: 'long' }), -(FRONT + 0.5), C[1] - 1.3, -(FRONT + 1.9), C[1] + 2.5);
+  // 3 Wrapunzel Rolls (cart, right): the roll man behind the cart; a customer on the footpath
+  put2(2, 's', makePerson({ skin: SKIN[1], shirt: '#2b7a5a', style: 'short', moustache: '#1b1410' }), 5.45, C[2] + 0.1, 3, C[2] + 1.5, { armL: [-0.6, 0.1], armR: [-0.6, -0.1] });
+  put2(2, 'c', makePerson({ skin: SKIN[4], shirt: '#b5432e', pants: '#2b2a33', style: 'cap', capColor: '#1b1b1b' }), 3.95, C[2] - 1.5, 5.4, C[2] + 1.6);
+  // 4 Kettle Kaka (tapri, left): Kaka himself, white hair and moustache, inside the kiosk; a customer with a chai
+  put2(3, 's', makePerson({ skin: SKIN[0], shirt: '#bdb4a0', hair: '#cfcbc2', style: 'short', moustache: '#dedad2' }), -5.35, C[3] - 0.25, -3, C[3] + 1.4, { armL: [-0.4, -0.1], armR: [-0.4, 0.1] });
+  put2(3, 'c', makePerson({ skin: SKIN[2], shirt: '#7b3fb0', pants: '#22324a', hair: HAIR[2], style: 'bun' }), -4.05, C[3] - 1.7, -5.4, C[3] + 1.4, { armR: [-0.9, 0.1] });
+  // 5 Noodle Nawab (cart, right): the cook with a bandana at the wok; a customer
+  put2(4, 's', makePerson({ skin: SKIN[3], shirt: '#2b2a33', style: 'bandana', capColor: '#c72a20' }), 5.45, C[4] + 0.45, 3, C[4] + 1.6, { armL: [-0.7, 0.15], armR: [-0.9, -0.1] });
+  put2(4, 'c', makePerson({ skin: SKIN[1], shirt: '#2f8f7a', pants: '#3a3a40', style: 'short' }), 3.95, C[4] - 1.5, 5.4, C[4] + 1.6);
+}
+
+/* ---------- people walking on the road edges, both ways, all the way down the street ---------- */
+const WALKERS = [];
+{
+  const shirts = ['#c8452e', '#2f6f8f', '#e2b52c', '#6a8f3a', '#7b3fb0', '#f1ede4', '#2b2a33', '#d9708a', '#3d5ba0', '#b98a5e'];
+  const styles = ['short', 'long', 'bun', 'short', 'cap', 'short', 'long'];
+  const n = small() ? 9 : 14;
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 ? 1 : -1, dir = rnd() < 0.5 ? 1 : -1;
+    const p = makePerson({ skin: pick(SKIN), shirt: pick(shirts), pants: pick(['#2b2a33', '#22324a', '#3a3a40', '#e8e0cf', '#4a3a2a']), hair: pick(HAIR), style: pick(styles), capColor: pick(['#1b1b1b', '#c72a20', '#2f5fb0']) });
+    p.userData.walk = { side, dir, speed: 1.05 + rnd() * 0.45, z0: Z0 - rnd() * (Z0 - (Z1 + 8)), x: side * (ROAD - 0.42 - rnd() * 0.12) };
+    scene.add(p); WALKERS.push(p);
+  }
+}
+
+/* ---------- speech bubbles: HTML, pinned over each speaker's head ---------- */
+const bubbleHost = document.getElementById('bubbles'), BUBBLES = [];
+STOPS.forEach((st, i) => (st.talk || []).forEach(([who, text], k) => {
+  const el = document.createElement('div'); el.className = 'bubble ' + (who === 's' ? 'shop' : 'cust');
+  const name = document.createElement('b'); name.textContent = who === 's' ? st.owner : 'Customer'; el.appendChild(name);
+  el.appendChild(document.createTextNode(text)); bubbleHost && bubbleHost.appendChild(el);
+  BUBBLES.push({ el, stop: i, who, k, n: st.talk.length });
+}));
+const _v = new THREE.Vector3();
+function peopleFrame(t, dt, p) {
+  // walkers: along their lane, wrapping at the street's ends; arms and legs swing with their steps
+  const span = Z0 - (Z1 + 8);
+  for (const w of WALKERS) {
+    const d = w.userData.walk, zz = ((d.z0 - Z1 - 8 - d.dir * d.speed * t) % span + span) % span + Z1 + 8;
+    w.position.set(d.x, 0.15 + Math.abs(Math.sin(t * d.speed * 3.1)) * 0.03, zz); w.rotation.y = d.dir > 0 ? 0 : Math.PI;
+    w.visible = Math.hypot(d.x - camera.position.x, zz - camera.position.z) > 3.6;   // nobody walks right through the lens
+    const ph = t * d.speed * 3.1, a = Math.sin(ph) * 0.5;
+    w.userData.legs[0].rotation.x = a; w.userData.legs[1].rotation.x = -a; w.userData.arms[0].rotation.x = -a * 0.7; w.userData.arms[1].rotation.x = a * 0.7;
+  }
+  // which line is on: each stop's conversation plays across its card window, one line after the next
+  const { T0, SEG, CARD } = WALK;
+  const speaking = new Set();
+  for (const b of BUBBLES) {
+    const s0 = T0 + b.stop * SEG + CARD[0] * SEG * 0.85, s1 = T0 + b.stop * SEG + CARD[1] * SEG, at = s0 + (s1 - s0) * b.k / b.n;
+    const nextSame = BUBBLES.find(o => o.stop === b.stop && o.who === b.who && o.k > b.k);
+    const end = nextSame ? s0 + (s1 - s0) * nextSame.k / b.n : s1;
+    const on = p >= at && p < end;
+    b.el.classList.toggle('on', on);
+    if (!on) continue;
+    speaking.add(b.stop + b.who);
+    const tk = TALKERS.find(o => o.stop === b.stop && o.who === b.who); if (!tk) continue;
+    // at a cart the owner stands right under the name board, so his line sits beside his head, not over the sign
+    const st = STOPS[b.stop], cart = st.kind === 'cart' && b.who === 's';
+    _v.set(0, tk.person.userData.head + (cart ? 0.05 : 0.32), 0); tk.person.localToWorld(_v); _v.project(camera);
+    if (_v.z > 1) { b.el.classList.remove('on'); continue; }
+    const x = (_v.x * 0.5 + 0.5) * W + (cart ? st.side * Math.min(150, W * 0.12) : 0), y = (-_v.y * 0.5 + 0.5) * H;
+    b.el.classList.toggle('side', cart || W < 700);
+    b.sx = Math.max(110, Math.min(W - 110, x)); b.sy = Math.max(90, y);
+  }
+  for (let st = 0; st < STOPS.length; st++) {
+    const on = BUBBLES.filter(b => b.stop === st && b.el.classList.contains('on')).sort((a, b) => b.k - a.k);
+    for (let i = 1; i < on.length; i++) {
+      const n = on[i - 1], o = on[i];
+      if (Math.abs(n.sx - o.sx) < 240 && o.sy > n.sy - n.el.offsetHeight - 12) o.sy = n.sy - n.el.offsetHeight - 12;
+    }
+    if (W < 700) {   // phones: the scene sits in the top half, so the talk reads like a chat in the space above the rating bar
+      let y = H - 118;
+      on.forEach(b => { const w = b.el.offsetWidth; b.sx = b.who === 'c' ? 14 + w / 2 : W - 14 - w / 2; b.sy = y; y -= b.el.offsetHeight + 10; b.el.classList.add('side'); });
+    }
+    on.forEach(b => { b.el.style.transform = `translate(${Math.round(b.sx)}px, ${Math.round(Math.max(70, b.sy))}px) translate(-50%, -100%)`; });
+  }
+  // talkers: a nod and a little gesture while their line is up
+  for (const tk of TALKERS) {
+    const on = speaking.has(tk.stop + tk.who), base = tk.person.userData.base || {};
+    const nod = on ? Math.sin(t * 7 + tk.stop) * 0.06 : 0;
+    tk.person.userData.body.rotation.x = nod * 0.4;
+    const ar = base.armR || [0, 0];
+    tk.person.userData.arms[1].rotation.set(ar[0] + (on ? -0.5 - Math.sin(t * 4) * 0.25 : 0), 0, ar[1] || 0);
+  }
+}
+
+/* =====================================================================
+   AURUM. The street ends at its forecourt. Rebuilt from photos of the real cafe; menu lightboxes stand on the counter
    (empty until the menu designs are in: window.__aurum.setMenu(i, url)), the order table, and the one who finally found it.
    Front at z -226, inside from x -5.4 to 5.4 and z -226 to -236, the kitchen behind.
    ===================================================================== */
@@ -793,103 +954,150 @@ const GOLD = new THREE.MeshStandardMaterial({ color: '#E4B666', metalness: 1, ro
 const ESP = '#4a3020', ESP_D = '#2e1d13';
 const FEAST = [];                  // dishes that land on the table one by one
 const aurum = new THREE.Group(); scene.add(aurum);
+/* the real Aurum, from the photos: a black building, the lit AR | AURUM CAFE | ಔರಮ ಕೆಫೆ sign with TASTE · AMBIENCE · MOMENTS,
+   a tin roof over a black-and-white striped awning with a scalloped edge and festoon bulbs, a diamond-lattice glass bay,
+   an open counter. Inside: white ceiling with round downlights, a black gloss bulkhead with a gold strip, white walls with
+   gold pinstripes, two arched murals (palms, flowers), brass sconces with amber globes, a black fluted counter with gold
+   lines and a white top, the menu lightboxes standing on it, white tables and black chairs. */
+const BLACK = new THREE.MeshStandardMaterial({ color: '#121111', roughness: 0.18, metalness: 0.2, envMapIntensity: 1.2 });   // gloss black
+const MATTE = mat('#1a1817', 0.85), WHITE = mat('#e2ded6', 0.6), CHAIR = mat('#141414', 0.45, 0.6);
+const auSignTex = tex('au_sign.jpg', true); auSignTex.wrapS = auSignTex.wrapT = THREE.ClampToEdgeWrapping;
 {
-  // forecourt: the footpath level carries on across the road's end; a kerb closes the road
+  // forecourt: the footpath level carries on across the road's end; a kerb closes the road (2 cm proud, so no shared faces)
   put('pave', box(12, 0.15, 12, 0, 0.075, -220, { tile: 2.4 }));
-  { const k = box(7, 0.16, 0.16, 0, 0.08, Z1 - 0.08), p = k.attributes.position, uv = k.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2, p.getY(i)); put('kerb', k); }
-  // the building: two storeys of espresso, full width so its edges hide behind the street's last buildings
-  put('plaster', box(18, 4.4, 16, 0, 3.6 + 2.2, -234, { color: ESP, tile: 2.2 }));
-  for (const s of [-1, 1]) put('plaster', box(3.4, 3.6, 16, s * 7.3, 1.8, -234, { color: ESP, tile: 2.2 }));
-  put('plaster', box(11.2, 3.6, 5.6, 0, 1.8, -239.0, { color: ESP_D, tile: 2.2 }));                    // kitchen block behind the back wall (its face sits behind the wall's, no shimmer)
-  put('plaster', box(18.4, 0.5, 0.4, 0, 8.05, -226.1, { color: '#2e1e14', tile: 2.2 }));              // parapet lip
-  // first-floor windows, gold-lit
-  for (let i = 0; i < 5; i++) { dummy.position.set(-6 + i * 3, 5.6, -225.98); dummy.rotation.set(0, 0, 0); dummy.scale.set(1.5, 1.5, 1); dummy.updateMatrix(); winLit.push([dummy.matrix.clone(), '#ffcf7a']); put('dark', box(1.6, 1.6, 0.04, -6 + i * 3, 5.6, -225.99)); }
-  // inside: floor, walls (pine below, espresso above), ceiling
-  const planks = new THREE.MeshStandardMaterial({ ...pbr('planks'), color: '#b08a6a', envMapIntensity: 0.7 });
-  const pine = new THREE.MeshStandardMaterial({ ...pbr('pine'), color: '#b98a5e', envMapIntensity: 0.7 });
-  const espM = new THREE.MeshStandardMaterial({ ...pbr('plaster'), color: '#8a6248', envMapIntensity: 0.5 });
-  mesh(box(10.8, 0.02, 10, 0, 0.16, -231, { tile: 1.6 }), planks, aurum, false);
-  for (const s of [-1, 1]) { mesh(box(0.2, 1.1, 10, s * 5.5, 0.15 + 0.55, -231, { tile: 1.4 }), pine, aurum); mesh(box(0.2, 2.3, 10, s * 5.5, 1.25 + 1.15, -231, { tile: 2 }), espM, aurum); mesh(box(0.05, 0.05, 10, s * 5.39, 1.26, -231), GOLD, aurum, false); }
-  mesh(box(11.2, 1.1, 0.2, 0, 0.15 + 0.55, -236.1, { tile: 1.4 }), pine, aurum); mesh(box(11.2, 2.3, 0.2, 0, 1.25 + 1.15, -236.1, { tile: 2 }), espM, aurum);
-  mesh(box(11.2, 0.2, 10.2, 0, 3.6, -231, { tile: 2 }), mat('#3a281c', 0.9), aurum, false);
-  // the front: pillars, a gold-framed glass wall, an open doorway in the middle, the sign band, an awning with a gold edge
-  for (const s of [-1, 1]) { mesh(box(0.5, 3.45, 0.5, s * 5.6, 0.15 + 1.72, -226, { color: ESP_D, tile: 2 }), M.plaster, aurum); mesh(box(0.56, 0.06, 0.56, s * 5.6, 3.1, -226), GOLD, aurum); }
-  for (const s of [-1, 1]) {
-    add(new THREE.BoxGeometry(4.4, 2.85, 0.02), GLASS, aurum, s * 3.15, 0.6 + 1.42, -226.02, false);
-    add(new THREE.BoxGeometry(4.4, 0.45, 0.25), new THREE.MeshStandardMaterial({ ...pbr('pine'), color: '#7a5a3e' }), aurum, s * 3.15, 0.15 + 0.22, -226.05);     // the sill
-    for (const x of [0.95, 2.4, 3.85, 5.33]) mesh(box(0.06, 2.9, 0.08, s * x, 0.6 + 1.43, -226), GOLD, aurum, false);
-    mesh(box(4.45, 0.06, 0.08, s * 3.15, 3.07, -226), GOLD, aurum, false); mesh(box(4.45, 0.05, 0.08, s * 3.15, 0.6, -226), GOLD, aurum, false);
+  { const k = box(7, 0.18, 0.2, 0, 0.09, Z1 + 0.06), p = k.attributes.position, uv = k.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2, p.getY(i)); put('kerb', k); }
+  // the building: three storeys of charcoal, a few lit windows with blinds
+  put('plaster', box(18, 7.5, 16, 0, 3.6 + 3.75, -234, { color: '#232120', tile: 2.2 }));
+  for (const s of [-1, 1]) put('plaster', box(3.4, 3.6, 16, s * 7.3, 1.8, -234, { color: '#232120', tile: 2.2 }));
+  put('plaster', box(11.2, 3.6, 5.6, 0, 1.8, -239.0, { color: '#1b1918', tile: 2.2 }));
+  [[-4.5, 7.0], [1.6, 7.2], [4.8, 9.6], [-1.4, 9.8]].forEach(([x, y], i) => { dummy.position.set(x, y, -225.98); dummy.rotation.set(0, 0, 0); dummy.scale.set(1.1, 1.4, 1); dummy.updateMatrix(); winLit.push([dummy.matrix.clone(), i % 2 ? '#ffd79a' : '#ffe6c0']); put('dark', box(1.2, 1.5, 0.04, x, y, -225.99)); });
+  // the sign: black fascia, the real lit letters
+  mesh(box(11.6, 1.9, 0.3, 0, 4.55, -225.95, { tile: 2 }), MATTE, aurum);
+  const sp = new THREE.PlaneGeometry(7.2, 7.2 * 494 / 2048); sp.translate(0, 4.6, -225.79);
+  mesh(sp, new THREE.MeshStandardMaterial({ map: auSignTex, emissiveMap: auSignTex, emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.6 }), aurum, false);
+  addLight(0, 4.4, -224.6, '#fff1dc', 6, 6);
+  // tin roof, then the striped awning sloping out, its scalloped edge and a row of festoon bulbs
+  const tin = new THREE.BoxGeometry(12.2, 0.03, 1.9); tin.rotateX(0.22); tin.translate(0, 3.42, -225.15);
+  { const uv = metresUV(tin, 1.2).attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i)); } mesh(tint(tin, '#6d6f72'), M.iron, aurum);
+  const stripeT = canvasTex(512, 64, (x, W, H) => { for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#f1efe9' : '#111111'; x.fillRect(i * 32, 0, 32, H); } }, { repeat: true }); stripeT.repeat.set(9, 1);
+  const awn = new THREE.BoxGeometry(11.8, 0.02, 1.2); awn.rotateX(0.32); awn.translate(0, 3.12, -224.95); mesh(awn, new THREE.MeshStandardMaterial({ map: stripeT, roughness: 0.8 }), aurum);
+  const scallop = canvasTex(512, 64, (x, W, H) => { x.clearRect(0, 0, W, H); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#f1efe9' : '#111111'; x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32 + 32, 0); x.lineTo(i * 32 + 32, 30); x.quadraticCurveTo(i * 32 + 16, 64, i * 32, 30); x.fill(); } }, { repeat: true });
+  scallop.repeat.set(9, 1);
+  const val = new THREE.PlaneGeometry(11.8, 0.3); val.translate(0, 2.8, -224.37); mesh(val, new THREE.MeshStandardMaterial({ map: scallop, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 }), aurum, false);
+  const fest = [];
+  for (let i = 0; i < 26; i++) { const x = -5.6 + i * 11.2 / 25; fest.push(new THREE.Vector3(x, 2.6 - Math.sin((i % 5) / 5 * Math.PI) * 0.05, -224.33)); }
+  // the diamond-lattice glass bay on the left, lit from inside
+  const lat = canvasTex(512, 512, (x, W, H) => {
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#fff3dc'); g.addColorStop(1, '#e8d2ae'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.strokeStyle = '#f8f8f6'; x.lineWidth = 9; for (let i = -8; i <= 16; i++) { x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64 + 512, 512); x.stroke(); x.beginPath(); x.moveTo(i * 64, 512); x.lineTo(i * 64 + 512, 0); x.stroke(); }
+    x.strokeStyle = 'rgba(120,110,100,.5)'; x.lineWidth = 2; for (let i = -8; i <= 16; i++) { x.beginPath(); x.moveTo(i * 64 + 5, 0); x.lineTo(i * 64 + 517, 512); x.stroke(); }
+  }, { repeat: true }); lat.repeat.set(2.4, 1.6);
+  const lp = new THREE.PlaneGeometry(4.0, 2.55); lp.translate(-3.3, 0.15 + 1.32, -226.0);
+  mesh(lp, new THREE.MeshStandardMaterial({ map: lat, emissiveMap: lat, emissive: '#ffffff', emissiveIntensity: 0.3, roughness: 0.3 }), aurum, false);
+  mesh(box(4.1, 0.05, 0.06, -3.3, 2.62, -225.98), GOLD, aurum, false);
+  // pillars: gloss black, one with a vertical warm LED strip by the opening
+  for (const x of [-5.55, -1.05, 5.55]) mesh(box(0.42, 2.6, 0.42, x, 0.15 + 1.3, -226.0), BLACK, aurum);
+  mesh(box(0.04, 2.4, 0.03, -0.83, 0.15 + 1.25, -225.83), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.45, 0.95) }), aurum, false, false);
+  addLight(-0.6, 1.6, -225.2, '#ffd9a0', 2.5, 3.5);
+  // the outdoor counter on the forecourt's left, as in the photo: black, the gold name, two steel steamer pots
+  mesh(box(0.7, 1.0, 2.4, -5.3, 0.15 + 0.5, -222.2), MATTE, aurum);
+  mesh(box(0.8, 0.04, 2.5, -5.3, 1.17, -222.2), WHITE, aurum);
+  const cn = new THREE.PlaneGeometry(2.2, 2.2 * 494 / 2048); cn.rotateY(Math.PI / 2); cn.translate(-4.94, 0.75, -222.2);
+  mesh(cn, new THREE.MeshBasicMaterial({ map: auSignTex, color: '#E4B666' }), aurum, false);
+  for (const dz of [-0.55, 0.45]) {
+    add(new THREE.CylinderGeometry(0.2, 0.2, 0.32, 28), STEEL, aurum, -5.3, 1.35, -222.2 + dz);
+    add(new THREE.CylinderGeometry(0.205, 0.205, 0.03, 28), STEEL, aurum, -5.3, 1.53, -222.2 + dz); add(new THREE.CylinderGeometry(0.03, 0.03, 0.04, 10), DARKMETAL, aurum, -5.3, 1.56, -222.2 + dz);
   }
-  mesh(box(11.6, 1.2, 0.3, 0, 3.3 + 0.6 + 0.12, -225.95, { color: ESP_D, tile: 2 }), M.plaster, aurum);
-  for (const y of [3.36, 4.62]) mesh(box(11.6, 0.05, 0.06, 0, y, -225.78), GOLD, aurum, false);
-  const auSign = canvasTex(1600, 300, (x, W, H) => {
-    x.clearRect(0, 0, W, H);
-    const g = x.createLinearGradient(0, 40, 0, 220); g.addColorStop(0, '#FFE9A7'); g.addColorStop(0.45, '#E4B666'); g.addColorStop(1, '#AC8238');
-    x.fillStyle = g; x.textAlign = 'center'; x.font = '600 190px Cinzel, "Trajan Pro", Georgia, serif';
-    if (x.letterSpacing !== undefined) x.letterSpacing = '40px'; x.fillText('AURUM', W / 2 + 20, 205);
-    x.font = '500 38px Inter, sans-serif'; if (x.letterSpacing !== undefined) x.letterSpacing = '14px'; x.fillStyle = '#E4B666'; x.fillText('CAFE · HSR LAYOUT', W / 2 + 7, 278);
-  });
-  fontsReady.then(() => auSign.userData.redraw());
-  const sp = new THREE.PlaneGeometry(6.4, 1.2); sp.translate(0, 3.99, -225.78);
-  mesh(sp, new THREE.MeshStandardMaterial({ map: auSign, emissiveMap: auSign, emissive: '#ffffff', emissiveIntensity: 1.0, transparent: true, alphaTest: 0.05, roughness: 0.3, metalness: 0.3 }), aurum, false);
-  const awn = new THREE.BoxGeometry(11.2, 0.035, 1.1); awn.rotateX(0.3); awn.translate(0, 3.12, -225.4); mesh(awn, mat('#2a1a12', 0.85), aurum);
-  mesh(box(11.2, 0.12, 0.03, 0, 2.95, -224.88), GOLD, aurum, false);
+  STEAM.push({ x: -5.3, y: 1.6, z: -222.0, spread: 0.2, rise: 0.7, size: 0.4, n: 22, dim: 0.6 });
+  const oa = new THREE.BoxGeometry(1.6, 0.02, 3.2); oa.rotateZ(-0.25); oa.translate(-5.1, 2.75, -222.2); mesh(oa, new THREE.MeshStandardMaterial({ map: stripeT, roughness: 0.8 }), aurum);
+  for (let i = 0; i < 8; i++) fest.push(new THREE.Vector3(-4.35, 2.48 - Math.sin(i / 7 * Math.PI) * 0.08, -223.7 + i * 0.43));
+  for (const dz of [-1.5, 1.5]) mesh(box(0.06, 2.6, 0.06, -4.4, 0.15 + 1.3, -222.2 + dz), DARKMETAL, aurum);
+  addLight(-4.6, 2.3, -222.2, '#ffcf8a', 4, 6);
+  // festoon bulbs (Edison, warm) along the awning and the outdoor counter
+  { const fm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.04, 10, 8).scale(1, 1.3, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 2.6, 1.1) }), fest.length);
+    fest.forEach((p, i) => { dummy.position.copy(p); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); fm.setMatrixAt(i, dummy.matrix); }); aurum.add(fm);
+    const wp = []; for (let i = 0; i + 1 < 26; i++) wp.push(fest[i].x, fest[i].y + 0.06, fest[i].z, fest[i + 1].x, fest[i + 1].y + 0.06, fest[i + 1].z);
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); aurum.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#111' }))); }
+  addLight(2.5, 2.5, -223.8, '#ffc46a', 6, 8);
 
-  // the counter along the back, pine with a gold kick and a dark stone top; seven LED menu panels above it
-  mesh(box(6.4, 1.0, 0.7, 0, 0.15 + 0.5, -234.9, { tile: 1.2 }), pine, aurum);
-  mesh(box(6.5, 0.05, 0.8, 0, 1.18, -234.9, { tile: 1.2 }), new THREE.MeshStandardMaterial({ ...pbr('marble'), color: '#6e5a4a', envMapIntensity: 1.0, roughness: 0.25 }), aurum);
-  mesh(box(6.42, 0.06, 0.02, 0, 0.3, -234.54), GOLD, aurum, false); mesh(box(6.42, 0.03, 0.02, 0, 1.1, -234.54), GOLD, aurum, false);
+  // inside: dark wood floor, white ceiling with round downlights, walls white with gold pinstripes
+  const planks = new THREE.MeshStandardMaterial({ ...pbr('planks'), color: '#9a7a5e', envMapIntensity: 0.7 });
+  mesh(box(10.8, 0.02, 10, 0, 0.16, -231, { tile: 1.6 }), planks, aurum, false);
+  mesh(box(11.2, 0.2, 10.2, 0, 3.6, -231, { tile: 2 }), new THREE.MeshBasicMaterial({ color: '#b4aea4' }), aurum, false);   // unlit: point lights this close would burn hot spots into it
+  const dl = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3.1) });
+  for (const x of [-3.2, 0, 3.2]) for (const z of [-227.8, -230.6, -233.4]) { const d = new THREE.CircleGeometry(0.11, 24); d.rotateX(Math.PI / 2); d.translate(x, 3.49, z); mesh(d, dl, aurum, false, false); }
+  const stripes = canvasTex(512, 512, (x, W, H) => {
+    x.fillStyle = '#ecebe7'; x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 4; i++) { const g = x.createLinearGradient(i * 128, 0, i * 128 + 128, 0); g.addColorStop(0, 'rgba(0,0,0,.05)'); g.addColorStop(0.5, 'rgba(255,255,255,.04)'); g.addColorStop(1, 'rgba(0,0,0,.06)'); x.fillStyle = g; x.fillRect(i * 128, 0, 128, H); }
+    x.fillStyle = '#c9a24a'; for (let i = 0; i < 4; i++) x.fillRect(i * 128 + 126, 0, 5, H);
+  }, { repeat: true });
+  const wallM = new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.55, envMapIntensity: 0.6 });
+  const wallBox = (w, h, d, x, y, z, ux) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (ux ? p.getZ(i) : p.getX(i)) / 1.3, p.getY(i) / 1.3); return mesh(g, wallM, aurum); };
+  for (const s of [-1, 1]) wallBox(0.2, 3.45, 10, s * 5.5, 0.15 + 1.72, -231, true);
+  wallBox(11.2, 3.45, 0.2, 0, 0.15 + 1.72, -236.1);
+  // the black gloss bulkhead over the counter zone, a gold strip, the gold name on it
+  mesh(box(11.0, 0.5, 2.6, 0, 3.25, -234.7), BLACK, aurum);
+  mesh(box(11.0, 0.03, 0.03, 0, 2.99, -233.39), GOLD, aurum, false);
+  const pl = new THREE.PlaneGeometry(2.6, 2.6 * 494 / 2048); pl.translate(0, 3.25, -233.39); mesh(pl, new THREE.MeshBasicMaterial({ map: auSignTex, color: new THREE.Color('#E4B666').multiplyScalar(1.15) }), aurum, false);
+  // two arched niches with the real murals, white frames, brass sconces with amber globes
+  const arch = (x, file) => {
+    const w = 1.15, h = 1.55, r = w / 2, sh = new THREE.Shape(); sh.moveTo(-r, 0); sh.lineTo(-r, h - r); sh.absarc(0, h - r, r, Math.PI, 0, true); sh.lineTo(r, 0); sh.lineTo(-r, 0);
+    const g = new THREE.ShapeGeometry(sh, 24), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h);
+    g.translate(x, 1.35, -235.98); const t = tex(file, true); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    mesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }), aurum, false);
+    const fr = new THREE.Shape(); const R = r + 0.14; fr.moveTo(-R, -0.14); fr.lineTo(-R, h - r); fr.absarc(0, h - r, R, Math.PI, 0, true); fr.lineTo(R, -0.14); fr.lineTo(-R, -0.14);
+    const hole = new THREE.Path(); hole.moveTo(-r, 0); hole.lineTo(-r, h - r); hole.absarc(0, h - r, r, Math.PI, 0, true); hole.lineTo(r, 0); hole.lineTo(-r, 0); fr.holes.push(hole);
+    const fg = new THREE.ExtrudeGeometry(fr, { depth: 0.05, bevelEnabled: false, curveSegments: 24 }); fg.translate(x, 1.35, -236.0); mesh(fg, mat('#f6f4ef', 0.5), aurum, false);
+  };
+  arch(-2.1, 'mural_flower.jpg'); arch(2.1, 'mural_palm.jpg');
+  const sconce = (x) => {
+    add(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 16).rotateX(Math.PI / 2), GOLD, aurum, x, 2.15, -235.98, false);
+    add(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6).rotateX(Math.PI / 2), GOLD, aurum, x, 2.15, -235.9, false);
+    add(new THREE.SphereGeometry(0.085, 18, 12), new THREE.MeshStandardMaterial({ color: '#ffcf7a', emissive: '#ffae45', emissiveIntensity: 2.2, transparent: true, opacity: 0.92, roughness: 0.2 }), aurum, x, 2.2, -235.8, false);
+  };
+  [-3.9, 0, 3.9].forEach(sconce);
+  // the counter: black flutes with gold lines, a white top; the seven menu lightboxes stand on it (window.__aurum.setMenu)
+  const flute = canvasTex(512, 256, (x, W, H) => { for (let i = 0; i < 32; i++) { const g = x.createLinearGradient(i * 16, 0, i * 16 + 16, 0); g.addColorStop(0, '#060606'); g.addColorStop(0.5, '#2a2a2a'); g.addColorStop(1, '#060606'); x.fillStyle = g; x.fillRect(i * 16, 0, 16, H); } x.fillStyle = '#c9a24a'; for (let i = 0; i < 4; i++) x.fillRect(i * 128 + 64, 0, 3, H); }, { repeat: true });
+  flute.repeat.set(3, 1);
+  mesh(box(6.4, 0.95, 0.7, 0, 0.15 + 0.475, -234.9, { tile: 1 }), new THREE.MeshStandardMaterial({ map: flute, roughness: 0.35, metalness: 0.3 }), aurum);
+  mesh(box(6.5, 0.05, 0.8, 0, 1.125, -234.9, { tile: 1 }), mat('#f6f5f2', 0.25), aurum);
+  mesh(box(6.42, 0.03, 0.02, 0, 0.2, -234.54), GOLD, aurum, false);
   const blank = canvasTex(424, 600, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#fff6e4'); g.addColorStop(1, '#f1e2c4'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(172,130,56,.35)'; x.lineWidth = 3; x.strokeRect(18, 18, w - 36, h - 36); });
   const LED = [];
   for (let i = 0; i < 7; i++) {
-    const x = -2.94 + i * 0.98;
-    mesh(box(0.66, 0.9, 0.04, x, 2.32, -235.98), GOLD, aurum, false);
-    const m = new THREE.MeshBasicMaterial({ map: blank, color: new THREE.Color(1.05, 1.0, 0.92) });
-    const p = new THREE.PlaneGeometry(0.58, 0.82); p.translate(x, 2.32, -235.955); LED.push(mesh(p, m, aurum, false, false));
+    const x = -2.55 + i * 0.85, g = new THREE.Group(); g.position.set(x, 1.15, -234.75); g.rotation.x = -0.18; aurum.add(g);
+    add(new THREE.BoxGeometry(0.34, 0.46, 0.03), MATTE, g, 0, 0.23, 0.0);
+    const m = new THREE.MeshBasicMaterial({ map: blank, color: new THREE.Color(1.05, 1.0, 0.92) }); const pp = new THREE.PlaneGeometry(0.3, 0.42); pp.translate(0, 0.23, 0.016);
+    LED.push(add(pp, m, g, 0, 0, 0, false)); add(new THREE.BoxGeometry(0.2, 0.02, 0.1), MATTE, g, 0, 0.0, 0.04);
   }
   window.__aurumMenus = LED;
-  // pendants over the counter and the tables
-  const pend = (x, y, z) => {
-    add(new THREE.CylinderGeometry(0.004, 0.004, 3.5 - y, 4), DARKMETAL, aurum, x, (3.5 + y) / 2 + 0.05, z, false);
-    add(new THREE.ConeGeometry(0.14, 0.18, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#E4B666', metalness: 1, roughness: 0.3, side: THREE.DoubleSide }), aurum, x, y, z, false);
-    add(new THREE.SphereGeometry(0.045, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.6, 2) }), aurum, x, y - 0.07, z, false);
-  };
-  [[-2, 2.6, -234.4], [0, 2.6, -234.4], [2, 2.6, -234.4], [-2.6, 2.05, -230.3], [2.8, 2.05, -229.8], [3.2, 2.05, -232.6]].forEach(p => pend(...p));
-  addLight(-1.0, 3.35, -231.5, '#ffcf8a', 16, 12); addLight(2.2, 3.35, -230.0, '#ffd79a', 12, 10); addLight(0, 2.9, -233.2, '#ffd79a', 5, 6);
-  addLight(0, 3.0, -223.2, '#ffc46a', 12, 11);
+  // a TV on the left wall, as in the photo
+  mesh(box(0.06, 0.62, 1.05, -5.36, 2.25, -232.4), MATTE, aurum); mesh(box(0.01, 0.56, 0.99, -5.32, 2.25, -232.4), mat('#0b0d12', 0.15, 0.3), aurum, false);
+  addLight(-1.0, 2.8, -231.0, '#fff4e6', 9, 12); addLight(2.2, 2.8, -229.5, '#fff4e6', 10, 10); addLight(0, 2.6, -233.4, '#ffe6c2', 6, 6); addLight(0, 2.2, -235.2, '#ffb860', 3, 4);
 
-  // tables and bistro chairs, inside and out
-  const top = new THREE.MeshStandardMaterial({ ...pbr('pine'), color: '#8a5f3c', envMapIntensity: 0.8, roughness: 0.4 });
-  const table = (x, z, r = 0.45) => { add(new THREE.CylinderGeometry(r, r, 0.04, 40), top, aurum, x, 0.75, z); add(new THREE.CylinderGeometry(0.035, 0.035, 0.58, 12), GOLD, aurum, x, 0.44, z); add(new THREE.CylinderGeometry(0.22, 0.24, 0.03, 28), GOLD, aurum, x, 0.165, z); };
+  // white tables, black chairs (inside and out)
+  const TOP = mat('#c9c3b8', 0.75);   // the order table sits under the camera's nose: a touch darker so the food reads
+  const table = (x, z, w = 0.75) => { add(new THREE.BoxGeometry(w, 0.04, w), w > 0.9 ? TOP : WHITE, aurum, x, 0.75, z); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(new THREE.BoxGeometry(0.035, 0.58, 0.035), CHAIR, aurum, x + a * (w / 2 - 0.05), 0.44, z + b * (w / 2 - 0.05)); };
   const chair = (x, z, ry) => {
     const c = new THREE.Group(); c.position.set(x, 0.15, z); c.rotation.y = ry; aurum.add(c);
-    add(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 28), top, c, 0, 0.32, 0);
-    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = add(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6), GOLD, c, a * 0.12, 0.16, b * 0.12, false); l.rotation.set(b * 0.08, 0, -a * 0.08); }
-    const back = add(new THREE.TorusGeometry(0.18, 0.014, 6, 24, Math.PI), GOLD, c, 0, 0.55, 0.17, false); back.rotation.set(0, 0, 0);
-    for (const a of [-1, 1]) add(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6), GOLD, c, a * 0.18, 0.44, 0.17, false);
+    add(new THREE.BoxGeometry(0.42, 0.03, 0.4), CHAIR, c, 0, 0.32, 0);
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(new THREE.CylinderGeometry(0.013, 0.011, 0.32, 6), CHAIR, c, a * 0.18, 0.16, b * 0.17, false);
+    for (const a of [-1, 1]) add(new THREE.CylinderGeometry(0.013, 0.013, 0.5, 6), CHAIR, c, a * 0.18, 0.57, 0.18, false);
+    for (const y of [0.55, 0.68, 0.8]) add(new THREE.BoxGeometry(0.38, 0.025, 0.02), CHAIR, c, 0, y, 0.18, false);
     return c;
   };
-  table(-2.6, -230.3, 0.5); chair(-2.6, -229.4, 0); chair(-2.6, -231.2, Math.PI);
+  table(-2.6, -230.3, 0.95); chair(-2.6, -229.4, 0); chair(-2.6, -231.2, Math.PI);
   table(2.8, -229.8); chair(2.8, -229.0, 0); chair(2.8, -230.6, Math.PI);
   table(3.2, -232.6); chair(2.4, -232.6, Math.PI / 2); chair(4.0, -232.6, -Math.PI / 2);
-  for (const s of [-1, 1]) { table(s * 3.4, -219.5); chair(s * 3.4 - 0.75, -219.5, -Math.PI / 2); chair(s * 3.4 + 0.75, -219.5, Math.PI / 2); }
-
-  // string lights over the forecourt, from the facade to two posts
-  for (const s of [-1, 1]) mesh(box(0.08, 3.3, 0.08, s * 4.6, 0.15 + 1.65, -215.2), DARKMETAL, aurum);
-  const strands = [[[-5.4, 3.3, -225.6], [-4.6, 3.3, -215.2]], [[5.4, 3.3, -225.6], [4.6, 3.3, -215.2]], [[-4.6, 3.3, -215.2], [4.6, 3.3, -215.2]], [[-5.4, 3.35, -225.6], [4.6, 3.3, -215.2]], [[5.4, 3.35, -225.6], [-4.6, 3.3, -215.2]]];
-  const bulbs = [], wirePos = [];
-  strands.forEach(([a, b]) => {
-    const A = V3(...a), B = V3(...b), L = A.distanceTo(B), n = Math.round(L / 0.55), sag = 0.35 + L * 0.03;
-    for (let i = 0; i <= 24; i++) { const t0 = i / 24, t1 = (i + 1) / 24; if (i < 24) for (const t of [t0, t1]) { const p = A.clone().lerp(B, t); p.y -= 4 * t * (1 - t) * sag; wirePos.push(p.x, p.y, p.z); } }
-    for (let i = 1; i < n; i++) { const t = i / n, p = A.clone().lerp(B, t); p.y -= 4 * t * (1 - t) * sag + 0.05; bulbs.push(p); }
+  for (const x of [-2.2, 2.6]) { table(x, -219.6); chair(x - 0.7, -219.6, -Math.PI / 2); chair(x + 0.7, -219.6, Math.PI / 2); }
+  // people at Aurum: staff in black behind the counter, two friends at a table, one more at the back
+  const staff = makePerson({ skin: SKIN[1], shirt: '#121212', pants: '#121212', style: 'short', logo: true, moustache: '#1b1410' });
+  staff.position.set(0.5, 0.15, -235.5); faceTo(staff, -0.6, -231); pose(staff, { armL: [-0.45, 0.1], armR: [-0.45, -0.1] }); aurum.add(staff); window.__auStaff = staff;
+  [[2.8, -229.0, 'pink', 2.8, -230.6], [2.8, -230.6, 'teal', 2.8, -229.0], [4.0, -232.6, 'mustard', 3.2, -232.6], [-2.2 - 0.7, -219.6, 'coral', -2.2, -219.6], [2.6 + 0.7, -219.6, 'blue', 2.6, -219.6]].forEach(([x, z, c, tx, tz], i) => {
+    const sh = { pink: '#d9708a', teal: '#2f8f7a', mustard: '#d9a23a', coral: '#e0704a', blue: '#3d5ba0' }[c];
+    const p = makePerson({ sit: true, skin: SKIN[(i + 2) % 5], shirt: sh, pants: pick(['#2b2a33', '#22324a', '#e8e0cf']), hair: pick(HAIR), style: ['long', 'short', 'bun', 'short', 'cap'][i], capColor: '#1b1b1b' });
+    p.position.set(x, 0.0, z); faceTo(p, tx, tz); pose(p, { armL: [-0.9, 0.15], armR: [-0.9, -0.15] }); aurum.add(p);
   });
-  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wirePos, 3));
-  aurum.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#141010' })));
-  const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.7, 1.3) }), bulbs.length);
-  bulbs.forEach((p, i) => { dummy.position.copy(p); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); bm.setMatrixAt(i, dummy.matrix); }); aurum.add(bm);
-  // a warm gold pool on the forecourt
-  const gp = new THREE.PlaneGeometry(14, 9); gp.rotateX(-Math.PI / 2); gp.translate(0, 0.16, -221.5);
-  const gm = new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (x, w, h) => { const r = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, 'rgba(255,200,110,1)'); r.addColorStop(1, 'rgba(255,160,60,0)'); x.fillStyle = r; x.fillRect(0, 0, w, h); }), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.45, color: '#ffb84a' }); const gpm = new THREE.Mesh(gp, gm); gpm.renderOrder = 2; aurum.add(gpm);
 }
 
 /* ---------- the order: every dish, every one great ---------- */
@@ -939,9 +1147,9 @@ function noodleBowl() {
   onTable(mojitoGlass(), 2.25, 0.33, 1.15);
   onTable(plated(chaiGlass(), 0.06), 2.85, 0.28, 1.3);
   onTable(brownie(), -2.9, 0.33, 1.2);
-  STEAM.push({ x: TX + Math.cos(-0.2) * 0.28, y: TY + 0.08, z: TZ + Math.sin(-0.2) * 0.28, spread: 0.08, rise: 0.35, size: 0.25, n: 12, dim: 0.35, gate: () => progL > AU.food - 0.005 });
-  STEAM.push({ x: TX + Math.cos(2.85) * 0.28, y: TY + 0.12, z: TZ + Math.sin(2.85) * 0.28, spread: 0.03, rise: 0.3, size: 0.2, n: 10, dim: 0.35, gate: () => progL > AU.food - 0.005 });
-  STEAM.push({ x: TX + Math.cos(0.75) * 0.26, y: TY + 0.1, z: TZ + Math.sin(0.75) * 0.26, spread: 0.06, rise: 0.3, size: 0.22, n: 10, dim: 0.35, gate: () => progL > AU.food - 0.005 });
+  STEAM.push({ x: TX + Math.cos(-0.2) * 0.28, y: TY + 0.08, z: TZ + Math.sin(-0.2) * 0.28, spread: 0.08, rise: 0.35, size: 0.25, n: 12, dim: 0.2, gate: () => progL > AU.food - 0.005 });
+  STEAM.push({ x: TX + Math.cos(2.85) * 0.28, y: TY + 0.12, z: TZ + Math.sin(2.85) * 0.28, spread: 0.03, rise: 0.3, size: 0.2, n: 10, dim: 0.2, gate: () => progL > AU.food - 0.005 });
+  STEAM.push({ x: TX + Math.cos(0.75) * 0.26, y: TY + 0.1, z: TZ + Math.sin(0.75) * 0.26, spread: 0.06, rise: 0.3, size: 0.22, n: 10, dim: 0.2, gate: () => progL > AU.food - 0.005 });
 }
 
 /* ---------- the one who found it: an original, simple figure, seated, happy, burger raised ---------- */
@@ -984,7 +1192,30 @@ const friend = new THREE.Group();
   friend.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
   friend.position.set(-2.6, 0.15, -229.4); friend.visible = false; aurum.add(friend);
 }
+/* ---------- at the counter: the staff greets you, you order everything ---------- */
+const AU_TALK = [['s', 'Welcome to Aurum! What can I get you?', AU.inside - 0.006, AU.inside + 0.016], ['y', 'Everything.', AU.inside + 0.012, AU.order + 0.002],
+  ['s', 'Everything? Good call. Everything here is good.', AU.inside + 0.024, AU.order + 0.01]].map(([who, text, a, b]) => {
+  const el = document.createElement('div'); el.className = 'bubble ' + (who === 's' ? 'shop' : 'cust you');
+  const name = document.createElement('b'); name.textContent = who === 's' ? 'Aurum' : 'You'; el.appendChild(name);
+  el.appendChild(document.createTextNode(text)); bubbleHost && bubbleHost.appendChild(el);
+  return { el, who, a, b };
+});
+function auTalk(t, p) {
+  const st = window.__auStaff; let talking = false;
+  for (const b of AU_TALK) {
+    const on = p >= b.a && p < b.b; b.el.classList.toggle('on', on); if (!on) continue;
+    let x = W / 2, y = H * (W < 700 ? 0.6 : 0.8);
+    if (b.who === 's' && st) {
+      talking = true; _v.set(0, st.userData.head + 0.32, 0); st.localToWorld(_v); _v.project(camera);
+      if (_v.z > 1) { b.el.classList.remove('on'); continue; }
+      x = Math.max(120, Math.min(W - 120, (_v.x * 0.5 + 0.5) * W)); y = Math.max(90, (-_v.y * 0.5 + 0.5) * H);
+    }
+    b.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+  }
+  if (st) { st.userData.body.rotation.x = talking ? Math.sin(t * 7) * 0.024 : 0; st.userData.arms[1].rotation.set(-0.45 + (talking ? -0.4 - Math.sin(t * 4) * 0.2 : 0), 0, -0.1); }
+}
 function aurumFrame(t, p) {
+  auTalk(t, p);
   // dishes land one by one as the ticket fills, with a small bounce
   FEAST.forEach((o, i) => {
     const at = AU.order - 0.008 + (AU.food + 0.02 - AU.order) * i / FEAST.length, k = clamp((p - at) / 0.008, 0, 1);
@@ -1190,6 +1421,7 @@ function frame(now) {
   dusk(smooth(clamp((progL - 0.1) / 0.75, 0, 1)));
   steam(dt, now / 1000);
   aurumFrame(now / 1000, progL);
+  peopleFrame(now / 1000, dt, progL);
   const tt = now / 1000;
   for (const f of FLAMES) { const k = 0.75 + 0.35 * Math.abs(Math.sin(tt * 13 + f.userData.seed) * Math.sin(tt * 5.3 + f.userData.seed * 2)); f.scale.set(1, k, 1); }
   const near = LIGHTS.map(L => [L, L.p.distanceToSquared(camPos)]).sort((a, b) => a[1] - b[1]);

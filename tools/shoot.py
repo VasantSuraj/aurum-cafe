@@ -6,7 +6,8 @@ import sys, os, threading, functools, http.server, socketserver, time
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-WEB, THREE = os.environ.get('WEB', os.path.join(ROOT, 'web')), os.path.join(ROOT, 'vendor', 'three-src')
+WEB = os.environ.get('WEB', ROOT)
+THREE = os.environ.get('THREE', os.path.join(ROOT, 'vendor', 'three-src'))   # a local three.js r158 checkout
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 
 class Quiet(http.server.SimpleHTTPRequestHandler):

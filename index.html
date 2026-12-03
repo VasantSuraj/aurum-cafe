@@ -61,6 +61,19 @@ a{color:inherit}
 .verdict{position:fixed;z-index:4;left:var(--pad);top:50%;width:min(380px,calc(100vw - 44px));transform:translate(-18px,-50%);opacity:0;visibility:hidden;transition:opacity .45s ease,transform .6s cubic-bezier(.2,.7,.2,1),visibility 0s linear .45s;
   background:linear-gradient(180deg,rgba(23,16,12,.94),rgba(13,9,7,.94));border:1px solid rgba(228,182,102,.35);border-radius:18px;padding:22px 22px 18px;box-shadow:0 30px 80px rgba(0,0,0,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .verdict.r{left:auto;right:calc(var(--pad) + 28px);transform:translate(18px,-50%)}
+/* the people talk now; the card shrinks to a rating bar at the bottom */
+.verdict,.verdict.r{left:50%;right:auto;top:auto;bottom:22px;width:auto;max-width:calc(100vw - 32px);transform:translate(-50%,16px);padding:10px 14px;border-radius:999px;display:flex;align-items:center;gap:14px;flex-wrap:nowrap}
+.verdict.on,.verdict.r.on{transform:translate(-50%,0)}
+main .verdict .stop{margin:0;white-space:nowrap}main .verdict h2{font-size:20px;margin:0;white-space:nowrap}main .verdict .tag,main .verdict .so,main .verdict li div span{display:none}
+main .verdict ul{display:flex;gap:8px}main .verdict li{display:flex;align-items:center;gap:7px;padding:6px 10px;border-radius:999px}main .verdict li .ic{width:20px;height:20px;font-size:11px}
+main .verdict li b{margin:0;font-size:13px;white-space:nowrap}main .verdict .stars{font-size:10px;padding:0}
+#bubbles{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.bubble{position:absolute;left:0;top:0;max-width:230px;padding:9px 13px 10px;border-radius:16px;font-size:14px;line-height:1.35;color:#1e1410;background:#fbf6ec;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transition:opacity .25s}
+.bubble.on{opacity:1}
+.bubble.side::after{display:none}
+.bubble b{display:block;font-size:10px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:#8a6420;margin-bottom:2px}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fbf6ec}
+.bubble.shop{background:#1b130e;color:#f5efe6;border:1px solid rgba(228,182,102,.45)}.bubble.shop b{color:#E4B666}.bubble.shop::after{border-top-color:#1b130e}
 .verdict.on{opacity:1;visibility:visible;transform:translate(0,-50%);transition:opacity .45s ease,transform .6s cubic-bezier(.2,.7,.2,1),visibility 0s}
 .verdict .stop{font-size:10.5px;font-weight:500;letter-spacing:.28em;text-transform:uppercase;color:var(--g-mid);margin:0 0 8px}
 .verdict h2{font-family:var(--serif);font-weight:600;font-size:34px;line-height:1;margin:0 0 4px}
@@ -123,8 +136,11 @@ html.no3d .nowebgl{display:grid}
   .hint{white-space:nowrap;bottom:18px}
   .welcome p{max-width:24ch}
   .verdict{left:12px;right:12px;width:auto;top:auto;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateY(24px);padding:18px 16px 14px;border-radius:16px}
-  .verdict.r{right:12px;transform:translateY(24px)}
-  .verdict.on{transform:translateY(0)}
+  .verdict,.verdict.r{left:12px;right:12px;transform:translateY(16px);flex-wrap:wrap;justify-content:center;border-radius:16px;gap:8px}
+  .verdict.on,.verdict.r.on{transform:none}
+  main .verdict h2{font-size:18px}
+  main .verdict .stop{display:none}
+  .bubble{max-width:190px;font-size:13px}
   .verdict h2{font-size:28px}
   .verdict .tag{margin-bottom:12px;font-size:16px}
   .verdict li{padding:10px}
@@ -156,6 +172,7 @@ html.no3d .nowebgl{display:grid}
 </div>
 
 <canvas id="world" aria-hidden="true"></canvas>
+<div id="bubbles" aria-live="polite"></div>
 <p class="nowebgl">This walk needs a browser with 3D graphics switched on.</p>
 
 <header class="top">
@@ -428,8 +445,21 @@ window.__WALK = { T0: 0.04, SEG: 0.13,
   // Aurum: the street's end, the title, the door, inside, at the counter, the food lands, the pull back, the end
   AU: { walk: 0.70, reveal: 0.745, door: 0.79, inside: 0.815, order: 0.85, food: 0.885, pull: 0.93, end: 1 },
   STOPS: [
-  { id: 'bun', side: 1, z: -26, kind: 'shop' }, { id: 'momo', side: -1, z: -62, kind: 'shop' }, { id: 'roll', side: 1, z: -98, kind: 'cart' },
-  { id: 'chai', side: -1, z: -134, kind: 'cart' }, { id: 'wok', side: 1, z: -170, kind: 'cart' }] };
+  { id: 'bun', side: 1, z: -26, kind: 'shop', owner: 'Bun Kumar', talk: [
+      ['c', 'Anna, one burger and one plate momos.'], ['s', 'Burger, superb choice! Momos… you are sure, saar?'],
+      ['c', 'Burger is 10 on 10. Momos are cold inside.'], ['s', 'Burger only we are famous for, saar.']] },
+  { id: 'momo', side: -1, z: -62, kind: 'shop', owner: 'Sharma ji', talk: [
+      ['c', 'Six momos and one mojito, please.'], ['s', 'Momos, best in HSR. Mojito? Not there.'],
+      ['c', 'Momos are amazing! Anything to drink?'], ['s', 'Rasna is there. Little warm.']] },
+  { id: 'roll', side: 1, z: -98, kind: 'cart', owner: 'Roll bhaiya', talk: [
+      ['c', 'One chicken roll. And a burger also.'], ['s', 'Roll in two minutes. Burger? This is a roll cart, boss.'],
+      ['c', 'Roll is fantastic. Okay, okay, no burger.']] },
+  { id: 'chai', side: -1, z: -134, kind: 'cart', owner: 'Kaka', talk: [
+      ['c', 'One chai, Kaka. Any noodles?'], ['s', 'Chai since 1987. Noodles? Not even Maggi.'],
+      ['c', 'Chai is perfect. Still hungry, though.']] },
+  { id: 'wok', side: 1, z: -170, kind: 'cart', owner: 'Nawab', talk: [
+      ['c', 'Hakka noodles and one fries.'], ['s', 'Noodles hot hot! Fries… I will try.'],
+      ['c', 'Noodles are top class. Fries are sleeping.']] }] };
 
 /* =====================================================================
    SCROLL → STAGE. One number, prog 0…1, that the 3D world and the UI both read.
