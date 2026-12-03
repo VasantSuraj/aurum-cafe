@@ -12,4 +12,7 @@ Static site: open with any static server, or GitHub Pages from the repository ro
 Progress
 - Step 1: loader, welcome, street, stop 1 (Bun Kumar Burgers).
 - Step 2: stops 2 to 5 (Steamy Sharma's momos, Wrapunzel Rolls cart, Kettle Kaka chai tapri, Noodle Nawab wok cart), dusk into night along the walk, steam and flames, a pool of four shop lights that follows the walker.
-- Next: Aurum.
+- Step 3: Aurum. The street ends at its gold forecourt (string lights, outdoor tables); title reveal; inside: espresso and gold, seven backlit LED menu panels (empty, see below); the order ticket fills as every dish lands on the table; the camera pulls back to the happy customer.
+- Next: owner video, testimonials, the falling-fries footer.
+
+Menu panels: put seven A3 portrait images in `street/` (e.g. `menu_1.jpg` … `menu_7.jpg`) and list them in `MENUS` near the end of `world.js`.

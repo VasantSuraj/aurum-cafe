@@ -248,7 +248,7 @@ M.interior = new THREE.MeshBasicMaterial({ map: interiorTex, color: new THREE.Co
 /* =====================================================================
    THE STREET
    ===================================================================== */
-const Z0 = 16, Z1 = -262, ROAD = 3.5, FRONT = 6;
+const Z0 = 16, Z1 = -214, ROAD = 3.5, FRONT = 6, ROWS_END = -228;   // the road ends at Z1 in Aurum's forecourt; Aurum's front is at z -226
 {
   const road = new THREE.PlaneGeometry(ROAD * 2, Z0 - Z1); road.rotateX(-Math.PI / 2); road.translate(0, 0, (Z0 + Z1) / 2); metresUV(road, 4);
   mesh(road, M.asphalt, scene, false, true);
@@ -331,14 +331,15 @@ function building(side, zA, zB, opts = {}) {
 const blocks = { '1': [], '-1': [] };
 for (const side of [1, -1]) {
   let z = Z0 + 6;
-  while (z > Z1 - 10) {
+  while (z > ROWS_END + 0.5) {
     const r = RES.find(r => r.side === side && r.z1 < z + 0.01 && r.z1 > z - 9.5);      // a stop's plot coming up: fill the gap to it exactly
     if (r) {
       if (z - r.z1 > 0.4) building(side, z, r.z1);
       if (r.closed) building(side, r.z1, r.z0, { closed: true, nosign: true });              // carts and the tapri stand in front of a shuttered shop
       z = r.z0; continue;
     }
-    const w = 5 + rnd() * 4; building(side, z, z - w); z -= w;
+    let w = 5 + rnd() * 4; if (z - w < ROWS_END + 3) w = z - ROWS_END;          // the last one meets Aurum's corner exactly
+    building(side, z, z - w); z -= w;
   }
 }
 
@@ -418,7 +419,7 @@ for (const side of [1, -1]) for (let z = Z0 - (side > 0 ? 2 : 10); z > Z1; z -= 
 for (let i = 0; i < 28; i++) {
   const x = (rnd() - 0.5) * 120, h = 6 + rnd() * 22, w = 5 + rnd() * 10;
   if (Math.abs(x) < 7) continue;
-  put('plaster', box(w, h, 8, x, h / 2, Z1 - 6 - rnd() * 30, { color: pick(WALLS), tile: 3 }));
+  put('plaster', box(w, h, 8, x, h / 2, Z1 - 45 - rnd() * 30, { color: pick(WALLS), tile: 3 }));
 }
 
 /* =====================================================================
@@ -782,6 +783,224 @@ function openShop(st, cfg) {
   EXTRA_CHAIRS.push([s * 5.55, 0.15, zc + 1.8, -1.0], [s * 5.6, 0.15, zc - 1.9, -2.0]);
 }
 
+/* =====================================================================
+   AURUM. The street ends at its forecourt. Espresso and gold, a glass front, seven LED menu panels behind the counter
+   (empty until the menu designs are in: window.__aurum.setMenu(i, url)), the order table, and the one who finally found it.
+   Front at z -226, inside from x -5.4 to 5.4 and z -226 to -236, the kitchen behind.
+   ===================================================================== */
+const AU = WALK.AU, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const GOLD = new THREE.MeshStandardMaterial({ color: '#E4B666', metalness: 1, roughness: 0.28, envMapIntensity: 1.4, emissive: '#6a4510', emissiveIntensity: 0.25 });
+const ESP = '#4a3020', ESP_D = '#2e1d13';
+const FEAST = [];                  // dishes that land on the table one by one
+const aurum = new THREE.Group(); scene.add(aurum);
+{
+  // forecourt: the footpath level carries on across the road's end; a kerb closes the road
+  put('pave', box(12, 0.15, 12, 0, 0.075, -220, { tile: 2.4 }));
+  { const k = box(7, 0.16, 0.16, 0, 0.08, Z1 - 0.08), p = k.attributes.position, uv = k.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2, p.getY(i)); put('kerb', k); }
+  // the building: two storeys of espresso, full width so its edges hide behind the street's last buildings
+  put('plaster', box(18, 4.4, 16, 0, 3.6 + 2.2, -234, { color: ESP, tile: 2.2 }));
+  for (const s of [-1, 1]) put('plaster', box(3.4, 3.6, 16, s * 7.3, 1.8, -234, { color: ESP, tile: 2.2 }));
+  put('plaster', box(11.2, 3.6, 5.6, 0, 1.8, -239.0, { color: ESP_D, tile: 2.2 }));                    // kitchen block behind the back wall (its face sits behind the wall's, no shimmer)
+  put('plaster', box(18.4, 0.5, 0.4, 0, 8.05, -226.1, { color: '#2e1e14', tile: 2.2 }));              // parapet lip
+  // first-floor windows, gold-lit
+  for (let i = 0; i < 5; i++) { dummy.position.set(-6 + i * 3, 5.6, -225.98); dummy.rotation.set(0, 0, 0); dummy.scale.set(1.5, 1.5, 1); dummy.updateMatrix(); winLit.push([dummy.matrix.clone(), '#ffcf7a']); put('dark', box(1.6, 1.6, 0.04, -6 + i * 3, 5.6, -225.99)); }
+  // inside: floor, walls (pine below, espresso above), ceiling
+  const planks = new THREE.MeshStandardMaterial({ ...pbr('planks'), color: '#b08a6a', envMapIntensity: 0.7 });
+  const pine = new THREE.MeshStandardMaterial({ ...pbr('pine'), color: '#b98a5e', envMapIntensity: 0.7 });
+  const espM = new THREE.MeshStandardMaterial({ ...pbr('plaster'), color: '#8a6248', envMapIntensity: 0.5 });
+  mesh(box(10.8, 0.02, 10, 0, 0.16, -231, { tile: 1.6 }), planks, aurum, false);
+  for (const s of [-1, 1]) { mesh(box(0.2, 1.1, 10, s * 5.5, 0.15 + 0.55, -231, { tile: 1.4 }), pine, aurum); mesh(box(0.2, 2.3, 10, s * 5.5, 1.25 + 1.15, -231, { tile: 2 }), espM, aurum); mesh(box(0.05, 0.05, 10, s * 5.39, 1.26, -231), GOLD, aurum, false); }
+  mesh(box(11.2, 1.1, 0.2, 0, 0.15 + 0.55, -236.1, { tile: 1.4 }), pine, aurum); mesh(box(11.2, 2.3, 0.2, 0, 1.25 + 1.15, -236.1, { tile: 2 }), espM, aurum);
+  mesh(box(11.2, 0.2, 10.2, 0, 3.6, -231, { tile: 2 }), mat('#3a281c', 0.9), aurum, false);
+  // the front: pillars, a gold-framed glass wall, an open doorway in the middle, the sign band, an awning with a gold edge
+  for (const s of [-1, 1]) { mesh(box(0.5, 3.45, 0.5, s * 5.6, 0.15 + 1.72, -226, { color: ESP_D, tile: 2 }), M.plaster, aurum); mesh(box(0.56, 0.06, 0.56, s * 5.6, 3.1, -226), GOLD, aurum); }
+  for (const s of [-1, 1]) {
+    add(new THREE.BoxGeometry(4.4, 2.85, 0.02), GLASS, aurum, s * 3.15, 0.6 + 1.42, -226.02, false);
+    add(new THREE.BoxGeometry(4.4, 0.45, 0.25), new THREE.MeshStandardMaterial({ ...pbr('pine'), color: '#7a5a3e' }), aurum, s * 3.15, 0.15 + 0.22, -226.05);     // the sill
+    for (const x of [0.95, 2.4, 3.85, 5.33]) mesh(box(0.06, 2.9, 0.08, s * x, 0.6 + 1.43, -226), GOLD, aurum, false);
+    mesh(box(4.45, 0.06, 0.08, s * 3.15, 3.07, -226), GOLD, aurum, false); mesh(box(4.45, 0.05, 0.08, s * 3.15, 0.6, -226), GOLD, aurum, false);
+  }
+  mesh(box(11.6, 1.2, 0.3, 0, 3.3 + 0.6 + 0.12, -225.95, { color: ESP_D, tile: 2 }), M.plaster, aurum);
+  for (const y of [3.36, 4.62]) mesh(box(11.6, 0.05, 0.06, 0, y, -225.78), GOLD, aurum, false);
+  const auSign = canvasTex(1600, 300, (x, W, H) => {
+    x.clearRect(0, 0, W, H);
+    const g = x.createLinearGradient(0, 40, 0, 220); g.addColorStop(0, '#FFE9A7'); g.addColorStop(0.45, '#E4B666'); g.addColorStop(1, '#AC8238');
+    x.fillStyle = g; x.textAlign = 'center'; x.font = '600 190px Cinzel, "Trajan Pro", Georgia, serif';
+    if (x.letterSpacing !== undefined) x.letterSpacing = '40px'; x.fillText('AURUM', W / 2 + 20, 205);
+    x.font = '500 38px Inter, sans-serif'; if (x.letterSpacing !== undefined) x.letterSpacing = '14px'; x.fillStyle = '#E4B666'; x.fillText('CAFE · HSR LAYOUT', W / 2 + 7, 278);
+  });
+  fontsReady.then(() => auSign.userData.redraw());
+  const sp = new THREE.PlaneGeometry(6.4, 1.2); sp.translate(0, 3.99, -225.78);
+  mesh(sp, new THREE.MeshStandardMaterial({ map: auSign, emissiveMap: auSign, emissive: '#ffffff', emissiveIntensity: 1.0, transparent: true, alphaTest: 0.05, roughness: 0.3, metalness: 0.3 }), aurum, false);
+  const awn = new THREE.BoxGeometry(11.2, 0.035, 1.1); awn.rotateX(0.3); awn.translate(0, 3.12, -225.4); mesh(awn, mat('#2a1a12', 0.85), aurum);
+  mesh(box(11.2, 0.12, 0.03, 0, 2.95, -224.88), GOLD, aurum, false);
+
+  // the counter along the back, pine with a gold kick and a dark stone top; seven LED menu panels above it
+  mesh(box(6.4, 1.0, 0.7, 0, 0.15 + 0.5, -234.9, { tile: 1.2 }), pine, aurum);
+  mesh(box(6.5, 0.05, 0.8, 0, 1.18, -234.9, { tile: 1.2 }), new THREE.MeshStandardMaterial({ ...pbr('marble'), color: '#6e5a4a', envMapIntensity: 1.0, roughness: 0.25 }), aurum);
+  mesh(box(6.42, 0.06, 0.02, 0, 0.3, -234.54), GOLD, aurum, false); mesh(box(6.42, 0.03, 0.02, 0, 1.1, -234.54), GOLD, aurum, false);
+  const blank = canvasTex(424, 600, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#fff6e4'); g.addColorStop(1, '#f1e2c4'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(172,130,56,.35)'; x.lineWidth = 3; x.strokeRect(18, 18, w - 36, h - 36); });
+  const LED = [];
+  for (let i = 0; i < 7; i++) {
+    const x = -2.94 + i * 0.98;
+    mesh(box(0.66, 0.9, 0.04, x, 2.32, -235.98), GOLD, aurum, false);
+    const m = new THREE.MeshBasicMaterial({ map: blank, color: new THREE.Color(1.05, 1.0, 0.92) });
+    const p = new THREE.PlaneGeometry(0.58, 0.82); p.translate(x, 2.32, -235.955); LED.push(mesh(p, m, aurum, false, false));
+  }
+  window.__aurumMenus = LED;
+  // pendants over the counter and the tables
+  const pend = (x, y, z) => {
+    add(new THREE.CylinderGeometry(0.004, 0.004, 3.5 - y, 4), DARKMETAL, aurum, x, (3.5 + y) / 2 + 0.05, z, false);
+    add(new THREE.ConeGeometry(0.14, 0.18, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#E4B666', metalness: 1, roughness: 0.3, side: THREE.DoubleSide }), aurum, x, y, z, false);
+    add(new THREE.SphereGeometry(0.045, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.6, 2) }), aurum, x, y - 0.07, z, false);
+  };
+  [[-2, 2.6, -234.4], [0, 2.6, -234.4], [2, 2.6, -234.4], [-2.6, 2.05, -230.3], [2.8, 2.05, -229.8], [3.2, 2.05, -232.6]].forEach(p => pend(...p));
+  addLight(-1.0, 3.35, -231.5, '#ffcf8a', 16, 12); addLight(2.2, 3.35, -230.0, '#ffd79a', 12, 10); addLight(0, 2.9, -233.2, '#ffd79a', 5, 6);
+  addLight(0, 3.0, -223.2, '#ffc46a', 12, 11);
+
+  // tables and bistro chairs, inside and out
+  const top = new THREE.MeshStandardMaterial({ ...pbr('pine'), color: '#8a5f3c', envMapIntensity: 0.8, roughness: 0.4 });
+  const table = (x, z, r = 0.45) => { add(new THREE.CylinderGeometry(r, r, 0.04, 40), top, aurum, x, 0.75, z); add(new THREE.CylinderGeometry(0.035, 0.035, 0.58, 12), GOLD, aurum, x, 0.44, z); add(new THREE.CylinderGeometry(0.22, 0.24, 0.03, 28), GOLD, aurum, x, 0.165, z); };
+  const chair = (x, z, ry) => {
+    const c = new THREE.Group(); c.position.set(x, 0.15, z); c.rotation.y = ry; aurum.add(c);
+    add(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 28), top, c, 0, 0.32, 0);
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = add(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6), GOLD, c, a * 0.12, 0.16, b * 0.12, false); l.rotation.set(b * 0.08, 0, -a * 0.08); }
+    const back = add(new THREE.TorusGeometry(0.18, 0.014, 6, 24, Math.PI), GOLD, c, 0, 0.55, 0.17, false); back.rotation.set(0, 0, 0);
+    for (const a of [-1, 1]) add(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6), GOLD, c, a * 0.18, 0.44, 0.17, false);
+    return c;
+  };
+  table(-2.6, -230.3, 0.5); chair(-2.6, -229.4, 0); chair(-2.6, -231.2, Math.PI);
+  table(2.8, -229.8); chair(2.8, -229.0, 0); chair(2.8, -230.6, Math.PI);
+  table(3.2, -232.6); chair(2.4, -232.6, Math.PI / 2); chair(4.0, -232.6, -Math.PI / 2);
+  for (const s of [-1, 1]) { table(s * 3.4, -219.5); chair(s * 3.4 - 0.75, -219.5, -Math.PI / 2); chair(s * 3.4 + 0.75, -219.5, Math.PI / 2); }
+
+  // string lights over the forecourt, from the facade to two posts
+  for (const s of [-1, 1]) mesh(box(0.08, 3.3, 0.08, s * 4.6, 0.15 + 1.65, -215.2), DARKMETAL, aurum);
+  const strands = [[[-5.4, 3.3, -225.6], [-4.6, 3.3, -215.2]], [[5.4, 3.3, -225.6], [4.6, 3.3, -215.2]], [[-4.6, 3.3, -215.2], [4.6, 3.3, -215.2]], [[-5.4, 3.35, -225.6], [4.6, 3.3, -215.2]], [[5.4, 3.35, -225.6], [-4.6, 3.3, -215.2]]];
+  const bulbs = [], wirePos = [];
+  strands.forEach(([a, b]) => {
+    const A = V3(...a), B = V3(...b), L = A.distanceTo(B), n = Math.round(L / 0.55), sag = 0.35 + L * 0.03;
+    for (let i = 0; i <= 24; i++) { const t0 = i / 24, t1 = (i + 1) / 24; if (i < 24) for (const t of [t0, t1]) { const p = A.clone().lerp(B, t); p.y -= 4 * t * (1 - t) * sag; wirePos.push(p.x, p.y, p.z); } }
+    for (let i = 1; i < n; i++) { const t = i / n, p = A.clone().lerp(B, t); p.y -= 4 * t * (1 - t) * sag + 0.05; bulbs.push(p); }
+  });
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wirePos, 3));
+  aurum.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#141010' })));
+  const bm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.7, 1.3) }), bulbs.length);
+  bulbs.forEach((p, i) => { dummy.position.copy(p); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); bm.setMatrixAt(i, dummy.matrix); }); aurum.add(bm);
+  // a warm gold pool on the forecourt
+  const gp = new THREE.PlaneGeometry(14, 9); gp.rotateX(-Math.PI / 2); gp.translate(0, 0.16, -221.5);
+  const gm = new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (x, w, h) => { const r = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); r.addColorStop(0, 'rgba(255,200,110,1)'); r.addColorStop(1, 'rgba(255,160,60,0)'); x.fillStyle = r; x.fillRect(0, 0, w, h); }), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.45, color: '#ffb84a' }); const gpm = new THREE.Mesh(gp, gm); gpm.renderOrder = 2; aurum.add(gpm);
+}
+
+/* ---------- the order: every dish, every one great ---------- */
+function goodFries() {
+  const g = new THREE.Group(), rr = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(12);
+  add(new THREE.CylinderGeometry(0.055, 0.04, 0.1, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#b3261e', roughness: 0.6, side: THREE.DoubleSide }), g, 0, 0.05, 0);
+  const fm = mat('#f2b63c', 0.5);
+  for (let i = 0; i < 18; i++) { const f = add(new THREE.BoxGeometry(0.011, 0.13 + rr() * 0.04, 0.011), fm, g, (rr() - 0.5) * 0.06, 0.1, (rr() - 0.5) * 0.06); f.rotation.set((rr() - 0.5) * 0.5, rr() * 3, (rr() - 0.5) * 0.5); }
+  return g;
+}
+function mojitoGlass() {
+  const g = new THREE.Group();
+  add(new THREE.CylinderGeometry(0.042, 0.038, 0.16, 24, 1, true), GLASS, g, 0, 0.08, 0, false);
+  add(new THREE.CylinderGeometry(0.039, 0.035, 0.12, 24), new THREE.MeshStandardMaterial({ color: '#b9e27a', roughness: 0.05, transparent: true, opacity: 0.7 }), g, 0, 0.065, 0, false);
+  for (let i = 0; i < 5; i++) { const l = add(new THREE.SphereGeometry(0.012, 8, 6), mat('#3f9a3a', 0.5), g, Math.cos(i * 1.3) * 0.02, 0.1 + i * 0.008, Math.sin(i * 1.3) * 0.02, false); l.scale.set(1.6, 0.4, 1); }
+  const lime = add(new THREE.CylinderGeometry(0.03, 0.03, 0.006, 20), mat('#a6d14a', 0.4), g, 0.035, 0.16, 0, false); lime.rotation.z = 1.3;
+  const st = add(new THREE.CylinderGeometry(0.004, 0.004, 0.22, 8), mat('#1a1a1a', 0.5), g, -0.012, 0.15, 0, false); st.rotation.z = 0.25;
+  return g;
+}
+function brownie() {
+  const g = new THREE.Group();
+  add(new THREE.CylinderGeometry(0.08, 0.07, 0.01, 24), mat('#f2efe8', 0.3), g, 0, 0.005, 0);
+  add(new THREE.BoxGeometry(0.08, 0.035, 0.07), mat('#3b2216', 0.7), g, 0, 0.028, 0);
+  const d = add(new THREE.TorusGeometry(0.022, 0.004, 6, 20), mat('#5a2e18', 0.25), g, 0, 0.047, 0, false); d.rotation.x = Math.PI / 2; d.scale.set(1.2, 0.8, 1);
+  return g;
+}
+function noodleBowl() {
+  const g = new THREE.Group(), pts = [];
+  for (let i = 0; i <= 12; i++) { const a = i / 12 * 1.35; pts.push(new THREE.Vector2(Math.sin(a) * 0.09, (1 - Math.cos(a)) * 0.075)); }
+  add(new THREE.LatheGeometry(pts, 32), new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.25, side: THREE.DoubleSide }), g);
+  const tubes = [], rr = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(21);
+  for (let k = 0; k < 30; k++) { const c = []; let x = (rr() - 0.5) * 0.08, z = (rr() - 0.5) * 0.08; for (let j = 0; j < 5; j++) { x = Math.max(-0.065, Math.min(0.065, x + (rr() - 0.5) * 0.05)); z = Math.max(-0.065, Math.min(0.065, z + (rr() - 0.5) * 0.05)); c.push(new THREE.Vector3(x, 0.045 + rr() * 0.03, z)); } tubes.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c), 16, 0.0028, 5)); }
+  add(mergeGeometries(tubes), mat('#d8a54d', 0.5), g);
+  for (let k = 0; k < 10; k++) add(new THREE.BoxGeometry(0.012, 0.005, 0.008), mat(k % 2 ? '#e26a2c' : '#4f9a3a', 0.6), g, (rr() - 0.5) * 0.1, 0.078, (rr() - 0.5) * 0.1, false);
+  const ch = add(new THREE.CylinderGeometry(0.003, 0.004, 0.22, 6), mat('#2a1a12', 0.5), g, 0.03, 0.1, 0.02, false); ch.rotation.set(0.2, 0, 1.0);
+  return g;
+}
+{
+  const TX = -2.6, TZ = -230.3, TY = 0.77, plateM = mat('#ddd5c6', 0.4);
+  const onTable = (obj, a, r, s = 1, ry = 0) => { obj.position.set(TX + Math.cos(a) * r, TY, TZ + Math.sin(a) * r); obj.scale.setScalar(s); obj.rotation.y = ry; obj.userData.s = s; obj.visible = false; aurum.add(obj); FEAST.push(obj); return obj; };
+  const plated = (inner, r = 0.11) => { const g = new THREE.Group(); add(new THREE.CylinderGeometry(r, r * 0.85, 0.01, 28), plateM, g, 0, 0.005, 0); inner.position.y = 0.01; g.add(inner); return g; };
+  onTable(plated(makeBurger(), 0.1), -2.2, 0.26, 1.35);
+  onTable(plated((() => { const g = new THREE.Group(); const a = roll(true); a.position.z = -0.03; g.add(a); const b = roll(false); b.position.set(0.01, 0, 0.04); b.rotation.y = 0.3; g.add(b); return g; })(), 0.12), -1.15, 0.3, 1.3, 0.6);
+  onTable(momoPlate(6), -0.2, 0.28, 0.95);
+  onTable(noodleBowl(), 0.75, 0.26, 1.15);
+  onTable(goodFries(), 1.55, 0.3, 1.1);
+  onTable(mojitoGlass(), 2.25, 0.33, 1.15);
+  onTable(plated(chaiGlass(), 0.06), 2.85, 0.28, 1.3);
+  onTable(brownie(), -2.9, 0.33, 1.2);
+  STEAM.push({ x: TX + Math.cos(-0.2) * 0.28, y: TY + 0.08, z: TZ + Math.sin(-0.2) * 0.28, spread: 0.08, rise: 0.35, size: 0.25, n: 12, dim: 0.35, gate: () => progL > AU.food - 0.005 });
+  STEAM.push({ x: TX + Math.cos(2.85) * 0.28, y: TY + 0.12, z: TZ + Math.sin(2.85) * 0.28, spread: 0.03, rise: 0.3, size: 0.2, n: 10, dim: 0.35, gate: () => progL > AU.food - 0.005 });
+  STEAM.push({ x: TX + Math.cos(0.75) * 0.26, y: TY + 0.1, z: TZ + Math.sin(0.75) * 0.26, spread: 0.06, rise: 0.3, size: 0.22, n: 10, dim: 0.35, gate: () => progL > AU.food - 0.005 });
+}
+
+/* ---------- the one who found it: an original, simple figure, seated, happy, burger raised ---------- */
+const friend = new THREE.Group();
+{
+  const skin = mat('#b97b52', 0.55), shirt = mat('#2f6f8f', 0.7), pants = mat('#2b2a33', 0.8), hair = mat('#1b1410', 0.6), shoe = mat('#e9e2d6', 0.6), ink = mat('#2a1410', 0.5);
+  const limb = (a, b, r, m, parent = friend) => {
+    const A = V3(...a), B = V3(...b), L = A.distanceTo(B), c = add(new THREE.CylinderGeometry(r, r, L, 12), m, parent, 0, 0, 0);
+    c.position.copy(A).lerp(B, 0.5); c.quaternion.setFromUnitVectors(V3(0, 1, 0), B.clone().sub(A).normalize());
+    add(new THREE.SphereGeometry(r, 12, 8), m, parent, ...a); add(new THREE.SphereGeometry(r, 12, 8), m, parent, ...b);
+  };
+  for (const s of [-1, 1]) {
+    limb([s * 0.09, 0.5, 0.02], [s * 0.1, 0.5, -0.36], 0.068, pants);          // thighs toward the table
+    limb([s * 0.1, 0.5, -0.38], [s * 0.1, 0.12, -0.42], 0.058, pants);          // shins
+    add(new THREE.BoxGeometry(0.1, 0.07, 0.2), shoe, friend, s * 0.1, 0.05, -0.47);
+  }
+  limb([0, 0.55, 0.02], [0, 0.88, -0.02], 0.155, shirt);                         // body
+  add(new THREE.SphereGeometry(0.17, 20, 14).scale(1, 0.85, 0.8), shirt, friend, 0, 0.92, -0.01);
+  limb([0, 0.98, 0], [0, 1.06, -0.01], 0.05, skin);                              // neck
+  const head = new THREE.Group(); head.position.set(0, 1.2, -0.02); friend.add(head); friend.userData.head = head;
+  add(new THREE.SphereGeometry(0.125, 28, 20), skin, head);
+  const hr = add(new THREE.SphereGeometry(0.132, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, head, 0, 0.012, 0.012); hr.rotation.x = 0.35;
+  for (const s of [-1, 1]) {
+    const e = add(new THREE.TorusGeometry(0.019, 0.0055, 6, 14, Math.PI), ink, head, s * 0.045, 0.012, -0.118, false);   // happy closed eyes: ^ ^
+    add(new THREE.CircleGeometry(0.018, 16), mat('#e0806a', 0.7), head, s * 0.07, -0.025, -0.112, false).rotation.y = Math.PI + s * 0.5;
+    add(new THREE.SphereGeometry(0.022, 10, 8), skin, head, s * 0.124, 0, 0, false);                                  // ears
+  }
+  const smile = add(new THREE.TorusGeometry(0.038, 0.007, 6, 18, Math.PI), ink, head, 0, -0.035, -0.118, false); smile.rotation.z = Math.PI;
+  const mouth = add(new THREE.CircleGeometry(0.03, 18, Math.PI, Math.PI), mat('#7a2a22', 0.6), head, 0, -0.036, -0.119, false); mouth.rotation.y = Math.PI;
+  // arms: the left raised with a burger, the right resting by the plates
+  const up = new THREE.Group(); up.position.set(-0.19, 0.94, 0); friend.add(up); friend.userData.arm = up;
+  limb([0, 0, 0], [-0.12, 0.16, -0.06], 0.045, shirt, up); limb([-0.12, 0.16, -0.06], [-0.09, 0.36, -0.14], 0.04, skin, up);
+  add(new THREE.SphereGeometry(0.045, 12, 8), skin, up, -0.09, 0.38, -0.15);
+  const hb = makeBurger(); hb.scale.setScalar(1.05); hb.position.set(-0.08, 0.41, -0.17); hb.rotation.x = 0.3; up.add(hb);
+  limb([0.19, 0.94, 0], [0.26, 0.74, -0.18], 0.045, shirt); limb([0.26, 0.74, -0.18], [0.2, 0.79, -0.4], 0.04, skin);
+  add(new THREE.SphereGeometry(0.045, 12, 8), skin, friend, 0.19, 0.79, -0.42);
+  // little gold sparkles of joy around the head
+  const spark = canvasTex(64, 64, (x, w, h) => { x.translate(w / 2, h / 2); x.fillStyle = '#ffe3a0'; x.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 7 : 30, a = i / 8 * Math.PI * 2; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.fill(); });
+  friend.userData.sparks = [0, 1, 2, 3].map(i => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: spark, color: new THREE.Color(2.2, 1.8, 1.1), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.setScalar(0.07); sp.userData.ph = i / 4; friend.add(sp); return sp; });
+  friend.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
+  friend.position.set(-2.6, 0.15, -229.4); friend.visible = false; aurum.add(friend);
+}
+function aurumFrame(t, p) {
+  // dishes land one by one as the ticket fills, with a small bounce
+  FEAST.forEach((o, i) => {
+    const at = AU.order - 0.008 + (AU.food + 0.02 - AU.order) * i / FEAST.length, k = clamp((p - at) / 0.008, 0, 1);
+    o.visible = k > 0; if (k > 0) o.scale.setScalar(o.userData.s * (k < 1 ? Math.sin(k * Math.PI * 0.5) * (1 + 0.25 * Math.sin(k * Math.PI)) : 1));
+  });
+  const show = clamp((p - (AU.food + 0.012)) / 0.02, 0, 1);
+  friend.visible = show > 0;
+  if (show > 0) {
+    friend.scale.setScalar(0.6 + 0.4 * smooth(show));
+    friend.userData.head.rotation.z = Math.sin(t * 2.2) * 0.09; friend.userData.head.rotation.x = Math.sin(t * 1.3) * 0.05;
+    friend.position.y = 0.15 + Math.abs(Math.sin(t * 3.2)) * 0.012;
+    friend.userData.arm.rotation.z = Math.sin(t * 3.2) * 0.12; friend.userData.arm.rotation.x = Math.sin(t * 2.1) * 0.06;
+    friend.userData.sparks.forEach(s => { const a = ((t * 0.35 + s.userData.ph) % 1); s.position.set(Math.sin(s.userData.ph * 6.28 + t) * 0.24, 1.3 + a * 0.35, -0.05 + Math.cos(s.userData.ph * 6.28) * 0.1); s.material.opacity = Math.sin(a * Math.PI); });
+  }
+}
+
 /* ---------- steam and smoke: one particle cloud for every emitter ---------- */
 const steam = (() => {
   const total = STEAM.reduce((a, e) => a + e.n, 0), pos = new Float32Array(total * 3), col = new Float32Array(total * 3), parts = [];
@@ -795,7 +1014,7 @@ const steam = (() => {
       p.age += dt / (2.2 + p.e.rise); if (p.age > 1) { p.age -= 1; p.ox = (rnd() - 0.5) * p.e.spread; p.oz = (rnd() - 0.5) * p.e.spread; }
       const a = p.age, e = p.e, sway = Math.sin(t * 1.3 + p.ph + a * 4) * 0.08 * a;
       pos[i * 3] = e.x + p.ox * (1 + a * 2) + sway; pos[i * 3 + 1] = e.y + a * e.rise; pos[i * 3 + 2] = e.z + p.oz * (1 + a * 2) + sway * 0.6;
-      const f = Math.sin(a * Math.PI) * (e.smoke ? 0.05 : 0.14); col[i * 3] = f; col[i * 3 + 1] = f * (e.smoke ? 0.95 : 1); col[i * 3 + 2] = f * (e.smoke ? 0.9 : 1.02);
+      const f = (e.gate && !e.gate()) ? 0 : Math.sin(a * Math.PI) * (e.smoke ? 0.05 : 0.14) * (e.dim || 1); col[i * 3] = f; col[i * 3 + 1] = f * (e.smoke ? 0.95 : 1); col[i * 3 + 2] = f * (e.smoke ? 0.9 : 1.02);
     });
     geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
   };
@@ -879,22 +1098,41 @@ function buildKeys(tall) {
   K.push(tall ? { p: 0, pos: V(1.5, 1.6, 9.5), look: V(0.3, 4.6, -30) } : { p: 0, pos: V(1.7, 1.66, 9.5), look: V(0.2, 3.4, -30) });   // welcome
   K.push({ p: 0.03, pos: V(1.7, 1.66, 6.5), look: V(0.4, 2.3, -40) });
   STOPS.forEach((st, i) => {
-    const b = T0 + i * SEG, s = st.side, z = st.z, cart = st.kind === 'cart';
-    K.push({ p: b + 0.025, pos: V(1.9, 1.66, z + 15), look: V(1.0, 2.1, z - 30) });                     // walking up to it
+    const b = T0 + i * SEG, s = st.side, z = st.z, cart = st.kind === 'cart', [k0, k1, k2, k3] = WALK.KEY.map(f => b + f * SEG);
+    K.push({ p: k0, pos: V(1.9, 1.66, z + 15), look: V(1.0, 2.1, z - 30) });                     // walking up to it
     if (tall) {   // phones: the stop in the top half, the card below
       const lx = s * (cart ? 6.5 : 8.5), ly = cart ? 0.55 : 0.85;
-      K.push({ p: b + 0.075, pos: V(-s * (cart ? 1.5 : 2.4), 1.66, z + 0.5), look: V(lx, ly, z - 0.2) });
-      K.push({ p: b + 0.13, pos: V(-s * (cart ? 0.9 : 1.8), 1.64, z + 0.35), look: V(lx, ly + 0.05, z - 0.2) });
+      K.push({ p: k1, pos: V(-s * (cart ? 1.5 : 2.4), 1.66, z + 0.5), look: V(lx, ly, z - 0.2) });
+      K.push({ p: k2, pos: V(-s * (cart ? 0.9 : 1.8), 1.64, z + 0.35), look: V(lx, ly + 0.05, z - 0.2) });
     } else if (cart) {
-      K.push({ p: b + 0.075, pos: V(s * 0.6, 1.68, z + 2.6), look: V(s * 6.5, 1.6, z - 1.7) });
-      K.push({ p: b + 0.13, pos: V(s * 1.4, 1.64, z + 2.0), look: V(s * 6.5, 1.55, z - 1.4) });
+      K.push({ p: k1, pos: V(s * 0.6, 1.68, z + 2.6), look: V(s * 6.5, 1.6, z - 1.7) });
+      K.push({ p: k2, pos: V(s * 1.4, 1.64, z + 2.0), look: V(s * 6.5, 1.55, z - 1.4) });
     } else {
-      K.push({ p: b + 0.075, pos: V(s * 0.2, 1.68, z + 3.4), look: V(s * 8.5, 2.3, z - 1.9) });
-      K.push({ p: b + 0.13, pos: V(s * 0.9, 1.66, z + 2.7), look: V(s * 8.5, 2.2, z - 1.6) });
+      K.push({ p: k1, pos: V(s * 0.2, 1.68, z + 3.4), look: V(s * 8.5, 2.3, z - 1.9) });
+      K.push({ p: k2, pos: V(s * 0.9, 1.66, z + 2.7), look: V(s * 8.5, 2.2, z - 1.6) });
     }
-    K.push({ p: b + 0.165, pos: V(1.9, 1.66, z - 7), look: V(1.0, 2.0, z - 47) });                       // and walking on
+    K.push({ p: k3, pos: V(1.9, 1.66, z - 7), look: V(1.0, 2.0, z - 47) });                       // and walking on
   });
-  K.push({ p: 1, pos: V(1.9, 1.66, -205), look: V(0.8, 2.2, -260) });
+  const A = WALK.AU;   // Aurum: up the street, the title, through the door, the counter, the table, the pull back
+  if (tall) {
+    K.push({ p: A.walk, pos: V(0.9, 1.66, -192), look: V(0, 3.4, -226) });
+    K.push({ p: A.reveal, pos: V(0, 1.8, -203), look: V(0, 3.6, -226) });
+    K.push({ p: A.door, pos: V(0, 1.66, -221.5), look: V(0, 1.9, -236) });
+    K.push({ p: A.inside, pos: V(0, 1.62, -226.8), look: V(0, 1.9, -236) });
+    K.push({ p: A.order, pos: V(-0.3, 1.6, -231.2), look: V(0.2, 2.05, -236) });
+    K.push({ p: A.food, pos: V(-2.6, 1.3, -228.9), look: V(-2.6, 0.55, -230.7) });
+    K.push({ p: A.pull, pos: V(-1.6, 1.7, -232.6), look: V(-2.6, 0.95, -229.7) });
+    K.push({ p: A.end, pos: V(-1.2, 1.75, -233.6), look: V(-2.6, 1.0, -229.7) });
+  } else {
+    K.push({ p: A.walk, pos: V(1.2, 1.66, -194), look: V(0, 2.7, -226) });
+    K.push({ p: A.reveal, pos: V(0, 1.85, -205), look: V(0, 3.0, -226) });
+    K.push({ p: A.door, pos: V(0, 1.66, -222), look: V(0, 1.75, -236) });
+    K.push({ p: A.inside, pos: V(0, 1.64, -227.6), look: V(0, 2.0, -236) });
+    K.push({ p: A.order, pos: V(-0.9, 1.6, -232.3), look: V(0.6, 1.8, -236) });
+    K.push({ p: A.food, pos: V(-2.6, 1.25, -229.15), look: V(-2.6, 0.7, -230.6) });
+    K.push({ p: A.pull, pos: V(-0.9, 1.7, -232.6), look: V(-2.4, 1.0, -229.9) });
+    K.push({ p: A.end, pos: V(-0.95, 1.55, -232.2), look: V(-2.75, 1.0, -229.8) });
+  }
   return K;
 }
 const KEYS_WIDE = buildKeys(false), KEYS_TALL = buildKeys(true);
@@ -929,7 +1167,8 @@ function dusk(n) {
   scene.fog.color.lerpColors(FOG_DUSK, FOG_NIGHT, n); scene.fog.density = lerp(0.0105, 0.0135, n);
   M.lit.color.setScalar(lerp(0.8, 1.35, n)); M.sign.emissiveIntensity = lerp(0.55, 1.0, n); M.interior.color.setRGB(lerp(0.78, 1.0, n), lerp(0.72, 0.95, n), lerp(0.64, 0.86, n));
   lampGlass.emissiveIntensity = lerp(3.2, 5.5, n); if (M.pool) M.pool.opacity = lerp(0.32, 0.62, n);
-  renderer.toneMappingExposure = lerp(1.05, 1.2, n); bloom.strength = lerp(0.42, 0.6, n);
+  const inside = clamp((progL - WALK.AU.door) / 0.02, 0, 1);
+  renderer.toneMappingExposure = lerp(lerp(1.05, 1.2, n), 0.92, inside); bloom.strength = lerp(lerp(0.42, 0.6, n), 0.32, inside);
 }
 
 /* ---------- frame loop ---------- */
@@ -950,6 +1189,7 @@ function frame(now) {
   sky.position.copy(camera.position);
   dusk(smooth(clamp((progL - 0.1) / 0.75, 0, 1)));
   steam(dt, now / 1000);
+  aurumFrame(now / 1000, progL);
   const tt = now / 1000;
   for (const f of FLAMES) { const k = 0.75 + 0.35 * Math.abs(Math.sin(tt * 13 + f.userData.seed) * Math.sin(tt * 5.3 + f.userData.seed * 2)); f.scale.set(1, k, 1); }
   const near = LIGHTS.map(L => [L, L.p.distanceToSquared(camPos)]).sort((a, b) => a[1] - b[1]);
@@ -959,4 +1199,9 @@ function frame(now) {
 }
 resize(); cameraAt(stage.prog); camPos.copy(tgtPos); camLook.copy(tgtLook);
 requestAnimationFrame(frame);
-window.__aurum = { scene, camera, renderer, KEYS_WIDE, KEYS_TALL };
+const menuLoader = new THREE.TextureLoader();
+window.__aurum = { scene, camera, renderer, KEYS_WIDE, KEYS_TALL,
+  setMenu(i, url) { const p = window.__aurumMenus[i]; if (!p) return; menuLoader.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; p.material.map = t; p.material.color.setScalar(1); p.material.needsUpdate = true; }); } };
+// the seven backlit menu panels: drop files into street/ as menu_1.jpg … menu_7.jpg (A3 portrait) and list them here
+const MENUS = [];   // e.g. ['menu_1.jpg', 'menu_2.jpg', …]
+MENUS.forEach((f, i) => window.__aurum.setMenu(i, ASSET + f));
