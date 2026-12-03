@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aurum Cafe, HSR Layout | Burgers, Momos, Wraps, Noodles, Chai, Mojitos</title>
+<meta name="description" content="Walk an HSR Layout street at dusk and find the one cafe where every dish is the signature. Aurum Cafe, HSR Layout, Bengaluru. Prepared fresh to order.">
+<meta name="theme-color" content="#0D0907">
+<link rel="preload" href="fonts/cormorant.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff" as="font" type="font/woff" crossorigin>
+<style>
+@font-face{font-family:"Cormorant";src:url(fonts/cormorant.woff) format("woff");font-weight:300 700;font-display:swap}
+@font-face{font-family:"Cormorant";src:url(fonts/cormorant-italic.woff) format("woff");font-weight:300 700;font-style:italic;font-display:swap}
+@font-face{font-family:"Cinzel";src:url(fonts/cinzel.woff) format("woff");font-weight:400 900;font-display:swap}
+@font-face{font-family:"Inter";src:url(fonts/inter-400.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Inter";src:url(fonts/inter-500.woff) format("woff");font-weight:500;font-display:swap}
+:root{
+  --bg:#0D0907;--band:#17100C;--roast:#2A1A12;--cream:#F5EFE6;--cream-soft:rgba(245,239,230,.72);
+  --g-deep:#AC8238;--g-mid:#E4B666;--g-hi:#FFE9A7;--gold:linear-gradient(100deg,#AC8238 0%,#E4B666 45%,#FFE9A7 62%,#E4B666 80%,#AC8238 100%);
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--serif:"Cormorant","Cormorant Garamond",Georgia,serif;--caps:"Cinzel","Trajan Pro",Georgia,serif;
+  --pad:max(22px,env(safe-area-inset-left,0px));
+}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--cream);font-family:var(--sans);-webkit-text-size-adjust:100%}
+body{margin:0;overscroll-behavior-y:none}
+::selection{background:var(--g-mid);color:var(--bg)}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--g-mid);outline-offset:3px;border-radius:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- the 3D world sits behind everything; the runway gives it scroll length ---------- */
+#world{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;background:#241a22}
+#runway{position:relative;height:520vh;z-index:1;pointer-events:none}
+
+/* ---------- top bar ---------- */
+.top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:18px var(--pad) 0;pointer-events:none}
+.mark{filter:drop-shadow(0 1px 6px rgba(10,5,4,.75));font-family:var(--caps);font-weight:600;font-size:22px;letter-spacing:.22em;background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent;text-decoration:none;pointer-events:auto;padding:6px 0}
+.mark small{display:block;font-family:var(--sans);font-weight:500;font-size:9.5px;letter-spacing:.3em;color:var(--cream-soft);-webkit-text-fill-color:var(--cream-soft);margin-top:2px}
+.skip{pointer-events:auto;font-size:13px;font-weight:500;letter-spacing:.04em;color:var(--cream);text-decoration:none;border:1px solid rgba(228,182,102,.55);padding:10px 16px;border-radius:999px;background:rgba(13,9,7,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .2s,border-color .2s}
+.skip:hover{background:rgba(13,9,7,.6);border-color:var(--g-mid)}
+
+/* ---------- loader: the count is drawn in food ---------- */
+.loader{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;transition:opacity .9s ease,visibility 0s linear .9s}
+.loader.done{opacity:0;visibility:hidden}
+.loader canvas{width:min(78vw,560px);height:auto;display:block}
+.loader .what{font-family:var(--serif);font-style:italic;font-size:clamp(17px,2.2vw,22px);color:var(--cream-soft);letter-spacing:.01em}
+.loader .lm{position:absolute;top:22px;left:var(--pad);font-family:var(--caps);font-size:18px;letter-spacing:.22em;background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* ---------- welcome ---------- */
+.welcome{position:fixed;left:var(--pad);right:var(--pad);bottom:clamp(64px,12vh,120px);z-index:4;max-width:760px;pointer-events:none;transition:opacity .2s linear}
+.welcome::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(110% 75% at 0% 100%,rgba(13,9,7,.78) 0%,rgba(13,9,7,.45) 38%,rgba(13,9,7,0) 66%)}
+.welcome .eyebrow{font-family:var(--sans);font-style:normal;max-width:none;text-shadow:none;font-size:11.5px;font-weight:500;letter-spacing:.32em;text-transform:uppercase;color:var(--g-hi);margin:0 0 14px;opacity:.9}
+.welcome h1{font-family:var(--serif);font-weight:500;font-size:clamp(40px,6.2vw,84px);line-height:.98;letter-spacing:-.012em;margin:0;color:var(--cream);text-shadow:0 2px 30px rgba(20,8,10,.45)}
+.welcome p{font-family:var(--serif);font-style:italic;font-weight:400;font-size:clamp(20px,2.3vw,28px);line-height:1.25;margin:18px 0 0;color:var(--cream);max-width:30ch;text-shadow:0 2px 20px rgba(20,8,10,.5)}
+.welcome p em{font-style:italic;background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--cream-soft);pointer-events:none;transition:opacity .4s}
+.hint i{width:1px;height:34px;background:linear-gradient(var(--g-mid),transparent);animation:drip 1.8s ease-in-out infinite;transform-origin:top}
+@keyframes drip{0%{transform:scaleY(0);opacity:1}60%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:0}}
+
+/* ---------- the verdict card at each rival shop ---------- */
+.verdict{position:fixed;z-index:4;left:var(--pad);top:50%;width:min(380px,calc(100vw - 44px));transform:translate(-18px,-50%);opacity:0;visibility:hidden;transition:opacity .45s ease,transform .6s cubic-bezier(.2,.7,.2,1),visibility 0s linear .45s;
+  background:linear-gradient(180deg,rgba(23,16,12,.94),rgba(13,9,7,.94));border:1px solid rgba(228,182,102,.35);border-radius:18px;padding:22px 22px 18px;box-shadow:0 30px 80px rgba(0,0,0,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.verdict.on{opacity:1;visibility:visible;transform:translate(0,-50%);transition:opacity .45s ease,transform .6s cubic-bezier(.2,.7,.2,1),visibility 0s}
+.verdict .stop{font-size:10.5px;font-weight:500;letter-spacing:.28em;text-transform:uppercase;color:var(--g-mid);margin:0 0 8px}
+.verdict h2{font-family:var(--serif);font-weight:600;font-size:34px;line-height:1;margin:0 0 4px}
+.verdict .tag{font-family:var(--serif);font-style:italic;font-size:17px;color:var(--cream-soft);margin:0 0 16px}
+.verdict ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.verdict li{display:grid;grid-template-columns:28px 1fr auto;align-items:start;gap:10px;padding:12px;border-radius:12px;background:rgba(245,239,230,.045)}
+.verdict li .ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:500}
+.verdict li.yes .ic{background:rgba(228,182,102,.16);color:var(--g-hi)}
+.verdict li.no .ic{background:rgba(214,96,72,.16);color:#f09a83}
+.verdict li b{display:block;font-weight:500;font-size:15px;margin-bottom:2px}
+.verdict li span{font-size:13.5px;line-height:1.4;color:var(--cream-soft)}
+.verdict .stars{font-size:12px;letter-spacing:2px;white-space:nowrap;padding-top:3px}
+.verdict li.yes .stars{color:var(--g-mid)}
+.verdict li.no .stars{color:rgba(245,239,230,.35)}
+.verdict .so{margin:14px 2px 0;font-size:13.5px;line-height:1.45;color:var(--cream)}
+.verdict .so b{font-weight:500;color:var(--g-hi)}
+
+/* ---------- progress: five rival stops, then Aurum ---------- */
+.trail{position:fixed;right:var(--pad);top:50%;transform:translateY(-50%);z-index:4;display:flex;flex-direction:column;gap:12px;pointer-events:none;transition:opacity .4s}
+.trail i{width:7px;height:7px;border-radius:50%;background:rgba(245,239,230,.28);transition:background .3s,transform .3s}
+.trail i.on{background:var(--g-mid);transform:scale(1.35)}
+.trail i.au{width:9px;height:9px;margin-left:-1px;border:1px solid var(--g-mid);background:transparent}
+
+.next{position:fixed;left:50%;bottom:34px;transform:translate(-50%,12px);z-index:4;opacity:0;visibility:hidden;transition:opacity .4s,transform .5s,visibility 0s linear .4s;text-align:center;
+  background:rgba(13,9,7,.78);border:1px solid rgba(228,182,102,.3);border-radius:999px;padding:12px 22px;font-size:14px;white-space:nowrap;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.next.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .4s,transform .5s,visibility 0s}
+.next b{font-weight:500;color:var(--g-hi)}
+
+.nowebgl{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:30px;z-index:3;font-family:var(--serif);font-size:24px}
+html.no3d .nowebgl{display:grid}
+
+@media (max-width:760px){
+  .mark{font-size:18px}
+  .skip{font-size:12px;padding:9px 13px}
+  .welcome{bottom:104px}
+  .hint{white-space:nowrap;bottom:18px}
+  .welcome p{max-width:24ch}
+  .verdict{left:12px;right:12px;width:auto;top:auto;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateY(24px);padding:18px 16px 14px;border-radius:16px}
+  .verdict.on{transform:translateY(0)}
+  .verdict h2{font-size:28px}
+  .verdict .tag{margin-bottom:12px;font-size:16px}
+  .verdict li{padding:10px}
+  .trail{top:36%;right:10px;transform:none;gap:10px}
+  .next{font-size:13px;bottom:24px}
+}
+@media (prefers-reduced-motion:reduce){
+  .hint i{animation:none}
+  .verdict,.verdict.on,.next,.next.on{transition:opacity .2s,visibility 0s}
+}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+
+<div class="loader" id="loader" role="status" aria-live="polite">
+  <span class="lm" aria-hidden="true">AURUM</span>
+  <canvas id="digits" width="1120" height="560" aria-hidden="true"></canvas>
+  <p class="what">Counting in fries and momos<span class="sr" id="pct"> 0 percent loaded</span></p>
+</div>
+
+<canvas id="world" aria-hidden="true"></canvas>
+<p class="nowebgl">This walk needs a browser with 3D graphics switched on.</p>
+
+<header class="top">
+  <a class="mark" href="#top" aria-label="Aurum Cafe, back to the start">AURUM<small>CAFE · HSR LAYOUT</small></a>
+  <a class="skip" href="#aurum">Skip to Aurum</a>
+</header>
+
+<main id="top">
+  <section class="welcome" id="welcome">
+    <p class="eyebrow">HSR Layout, Bengaluru</p>
+    <h1>Every street in HSR is good at one thing.</h1>
+    <p>Let's walk till we find the place that's good at <em>everything</em>.</p>
+  </section>
+  <div class="hint" id="hint"><span>Scroll to start walking</span><i></i></div>
+
+  <nav class="trail" id="trail" aria-label="Stops on the walk">
+    <i title="Bun Kumar Burgers"></i><i title="Stop 2"></i><i title="Stop 3"></i><i title="Stop 4"></i><i title="Stop 5"></i><i class="au" title="Aurum"></i>
+  </nav>
+
+  <article class="verdict" id="v1" aria-live="polite">
+    <p class="stop">Stop 1 of 5</p>
+    <h2>Bun Kumar Burgers</h2>
+    <p class="tag">The queue says it all. Mostly.</p>
+    <ul>
+      <li class="yes"><span class="ic" aria-hidden="true">✓</span><div><b>Burger</b><span>Juicy, stacked high, worth the wait.</span></div><span class="stars" aria-label="5 out of 5">★★★★★</span></li>
+      <li class="no"><span class="ic" aria-hidden="true">✕</span><div><b>Momos</b><span>Pale, rubbery, cold in the middle.</span></div><span class="stars" aria-label="1 out of 5">★☆☆☆☆</span></li>
+    </ul>
+    <p class="so">Great burger. But we want <b>everything</b> great. Keep walking.</p>
+  </article>
+
+  <div class="next" id="next">Next stop: <b>a momo stall</b> that swears it's the best</div>
+  <div id="runway"></div>
+  <span id="aurum" class="sr">Aurum Cafe</span>
+</main>
+
+<script>
+/* =====================================================================
+   LOADER: the count from 0 to 100 is drawn in food.
+   0 momo · 1 fry · 2 and 3 noodles · 4 three fries · 5 fries and a noodle · 6 a sliced wrap
+   7 two fries · 8 two momos · 9 a lime wheel with a straw. Drawn on a canvas, no image files.
+   ===================================================================== */
+(() => {
+  const cv = document.getElementById('digits'), x = cv.getContext('2d');
+  const OUT = '#3a2312';
+  const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+
+  // a cubic-bezier path, sampled to points, so noodles can wobble along it
+  function sample(segs, step = 0.012) {
+    const pts = []; let cx = 0, cy = 0;
+    for (const s of segs) {
+      if (s[0] === 'M') { cx = s[1]; cy = s[2]; pts.push([cx, cy]); }
+      else if (s[0] === 'L') { const n = Math.max(2, Math.hypot(s[1] - cx, s[2] - cy) / step | 0); for (let i = 1; i <= n; i++) pts.push([cx + (s[1] - cx) * i / n, cy + (s[2] - cy) * i / n]); cx = s[1]; cy = s[2]; }
+      else if (s[0] === 'C') { const [, a, b, c, d, e, f] = s; const n = 60; for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; pts.push([u*u*u*cx + 3*u*u*t*a + 3*u*t*t*c + t*t*t*e, u*u*u*cy + 3*u*u*t*b + 3*u*t*t*d + t*t*t*f]); } cx = e; cy = f; }
+    }
+    return pts;
+  }
+  function wobble(pts, amp, freq) {
+    let s = 0; return pts.map((p, i) => {
+      if (i) s += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+      const w = Math.sin(s * freq) * amp; return [p[0] - dy / l * w, p[1] + dx / l * w];
+    });
+  }
+  function line(pts) { x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); }
+
+  function noodle(segs, t) {
+    const p = wobble(sample(segs), t * 0.09, 34);
+    x.lineCap = x.lineJoin = 'round';
+    line(p); x.strokeStyle = OUT; x.lineWidth = t * 1.16; x.stroke();
+    line(p); x.strokeStyle = '#d9a142'; x.lineWidth = t; x.stroke();
+    line(p.map(q => [q[0] - t * 0.12, q[1] - t * 0.14])); x.strokeStyle = '#f4cf7c'; x.lineWidth = t * 0.5; x.stroke();
+    line(p.map(q => [q[0] - t * 0.18, q[1] - t * 0.22])); x.strokeStyle = 'rgba(255,240,200,.75)'; x.lineWidth = t * 0.14; x.stroke();
+  }
+  function fry(x1, y1, x2, y2, t, seed = 1) {
+    const L = Math.hypot(x2 - x1, y2 - y1), r = seeded(seed * 97 + 13);
+    x.save(); x.translate(x1, y1); x.rotate(Math.atan2(y2 - y1, x2 - x1));
+    const rr = (a, b, c, d, rad) => { x.beginPath(); x.roundRect(a, b, c, d, rad); };
+    rr(-t * 0.08, -t * 0.58, L + t * 0.16, t * 1.16, t * 0.22); x.fillStyle = OUT; x.fill();
+    const g = x.createLinearGradient(0, -t / 2, 0, t / 2);
+    g.addColorStop(0, '#ffe08a'); g.addColorStop(0.28, '#f5c24c'); g.addColorStop(0.75, '#e19a2a'); g.addColorStop(1, '#b8711b');
+    rr(0, -t / 2, L, t, t * 0.18); x.fillStyle = g; x.fill();
+    const e = x.createLinearGradient(0, 0, L, 0);                       // crisp darker ends
+    e.addColorStop(0, 'rgba(150,80,20,.55)'); e.addColorStop(0.07, 'rgba(150,80,20,0)'); e.addColorStop(0.93, 'rgba(150,80,20,0)'); e.addColorStop(1, 'rgba(150,80,20,.55)');
+    rr(0, -t / 2, L, t, t * 0.18); x.fillStyle = e; x.fill();
+    x.fillStyle = 'rgba(255,248,230,.9)';                               // a few salt grains
+    for (let i = 0; i < L / t * 1.6; i++) { x.fillRect(r() * L, (r() - 0.5) * t * 0.8, t * 0.06, t * 0.06); }
+    x.restore();
+  }
+  function momo(cx, cy, rx, ry, t, steam = true) {
+    x.lineCap = 'round';
+    x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); x.strokeStyle = OUT; x.lineWidth = t * 1.16; x.stroke();
+    const g = x.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry); g.addColorStop(0, '#fbf3df'); g.addColorStop(1, '#dcc79e');
+    x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); x.strokeStyle = g; x.lineWidth = t; x.stroke();
+    x.strokeStyle = 'rgba(160,125,78,.85)'; x.lineWidth = t * 0.09;      // pleats folded toward the top knot
+    for (let a = -2.7; a <= -0.44; a += 0.21) {
+      const ox = cx + Math.cos(a) * (rx + t * 0.4), oy = cy + Math.sin(a) * (ry + t * 0.4), ix = cx + Math.cos(a) * (rx - t * 0.42), iy = cy + Math.sin(a) * (ry - t * 0.42);
+      x.beginPath(); x.moveTo(ox, oy); x.quadraticCurveTo((ox + ix) / 2 + t * 0.16, (oy + iy) / 2, ix, iy); x.stroke();
+    }
+    const ky = cy - ry - t * 0.42;                                       // the twisted knot where the pleats meet
+    x.beginPath(); x.moveTo(cx - t * 0.62, cy - ry + t * 0.1); x.bezierCurveTo(cx - t * 0.5, ky - t * 0.2, cx - t * 0.12, ky - t * 0.9, cx + t * 0.06, ky - t * 0.75);
+    x.bezierCurveTo(cx + t * 0.2, ky - t * 0.55, cx + t * 0.5, ky - t * 0.1, cx + t * 0.62, cy - ry + t * 0.1); x.closePath();
+    const kg = x.createLinearGradient(cx, ky - t, cx, cy - ry + t * 0.2); kg.addColorStop(0, '#fff8e8'); kg.addColorStop(1, '#e3cfa6');
+    x.fillStyle = kg; x.fill(); x.strokeStyle = OUT; x.lineWidth = t * 0.1; x.stroke();
+    x.strokeStyle = 'rgba(160,125,78,.9)'; x.lineWidth = t * 0.07;
+    for (const k of [-0.36, -0.12, 0.12, 0.36]) { x.beginPath(); x.moveTo(cx + k * t * 1.5, cy - ry + t * 0.1); x.quadraticCurveTo(cx + k * t * 0.8, ky - t * 0.1, cx + t * 0.04, ky - t * 0.62); x.stroke(); }
+    x.beginPath(); x.ellipse(cx - rx - t * 0.12, cy + ry * 0.15, t * 0.1, t * 0.32, 0.15, 0, 7); x.fillStyle = 'rgba(255,255,255,.55)'; x.fill();
+    if (steam) { x.strokeStyle = 'rgba(245,239,230,.38)'; x.lineWidth = t * 0.09; x.lineCap = 'round';
+      for (const k of [-0.5, 0.45]) { x.beginPath(); for (let i = 0; i <= 20; i++) { const yy = ky - t * 1.1 - i * t * 0.07; x.lineTo(cx + k * t + Math.sin(i * 0.55 + k * 4) * t * 0.16, yy); } x.stroke(); } }
+  }
+  function lime(cx, cy, r) {
+    x.beginPath(); x.arc(cx, cy, r * 1.06, 0, 7); x.fillStyle = OUT; x.fill();
+    x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = '#5c9a26'; x.fill();
+    x.beginPath(); x.arc(cx, cy, r * 0.9, 0, 7); x.fillStyle = '#f2f5d2'; x.fill();
+    for (let i = 0; i < 9; i++) {
+      const a0 = i / 9 * Math.PI * 2 + 0.06, a1 = (i + 1) / 9 * Math.PI * 2 - 0.06;
+      x.beginPath(); x.moveTo(cx + Math.cos((a0 + a1) / 2) * r * 0.1, cy + Math.sin((a0 + a1) / 2) * r * 0.1); x.arc(cx, cy, r * 0.82, a0, a1); x.closePath();
+      const g = x.createRadialGradient(cx, cy, r * 0.1, cx, cy, r * 0.82); g.addColorStop(0, '#e8f3a0'); g.addColorStop(1, '#a6d14a'); x.fillStyle = g; x.fill();
+    }
+    x.beginPath(); x.arc(cx, cy, r * 0.07, 0, 7); x.fillStyle = '#f2f5d2'; x.fill();
+  }
+  function straw(x1, y1, x2, y2, t) {
+    const L = Math.hypot(x2 - x1, y2 - y1); x.save(); x.translate(x1, y1); x.rotate(Math.atan2(y2 - y1, x2 - x1));
+    x.beginPath(); x.roundRect(-t * 0.1, -t * 0.6, L + t * 0.2, t * 1.2, t * 0.3); x.fillStyle = OUT; x.fill();
+    x.save(); x.beginPath(); x.roundRect(0, -t / 2, L, t, t * 0.25); x.clip(); x.fillStyle = '#fff7ea'; x.fillRect(0, -t, L, t * 2);
+    x.fillStyle = '#d8443a'; for (let s = -t; s < L; s += t * 1.6) { x.beginPath(); x.moveTo(s, -t); x.lineTo(s + t * 0.8, -t); x.lineTo(s + t * 1.6, t); x.lineTo(s + t * 0.8, t); x.fill(); }
+    x.restore(); x.restore();
+  }
+  function wrapSlice(cx, cy, r) {
+    x.beginPath(); x.arc(cx, cy, r * 1.07, 0, 7); x.fillStyle = OUT; x.fill();
+    x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = '#e6c487'; x.fill();
+    x.beginPath(); x.arc(cx, cy, r * 0.84, 0, 7); x.fillStyle = '#b8452b'; x.fill();   // tikka filling
+    const rnd = seeded(6);
+    for (let i = 0; i < 26; i++) { const a = rnd() * 7, d = rnd() * r * 0.75; x.beginPath(); x.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d, r * (0.07 + rnd() * 0.08), r * 0.05, rnd() * 3, 0, 7); x.fillStyle = ['#7fb83c', '#e9e2c9', '#d96a3a', '#5f9a2b'][i % 4]; x.fill(); }
+    x.beginPath(); for (let a = 0; a < 12.5; a += 0.1) { const rr = r * (0.12 + a / 12.5 * 0.7); x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }   // the rolled tortilla spiral
+    x.strokeStyle = '#efd39a'; x.lineWidth = r * 0.08; x.stroke();
+    x.beginPath(); for (let a = 0; a < 12.5; a += 0.1) { const rr = r * (0.12 + a / 12.5 * 0.7); x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+    x.strokeStyle = 'rgba(120,70,30,.45)'; x.lineWidth = r * 0.02; x.stroke();
+  }
+  function tortilla(segs, t) {
+    const p = sample(segs); x.lineCap = 'round';
+    line(p); x.strokeStyle = OUT; x.lineWidth = t * 1.16; x.stroke();
+    line(p); x.strokeStyle = '#e6c487'; x.lineWidth = t; x.stroke();
+    x.fillStyle = 'rgba(150,90,40,.55)'; const rnd = seeded(3);                  // toasted spots
+    p.forEach((q, i) => { if (i % 5 === 0) { x.beginPath(); x.arc(q[0] + (rnd() - .5) * t * .6, q[1] + (rnd() - .5) * t * .6, t * (0.05 + rnd() * 0.07), 0, 7); x.fill(); } });
+  }
+
+  // one glyph in a 1 x 1.6 box, scaled to S px; T = stroke weight in box units
+  function glyph(d, S, seed) {
+    const T = 0.19 * S, k = v => v * S;
+    const C = (...a) => ['C', ...a.map(k)], M = (a, b) => ['M', k(a), k(b)], L = (a, b) => ['L', k(a), k(b)];
+    switch (d) {
+      case 0: momo(k(.5), k(.9), k(.33), k(.55), T); break;
+      case 1: fry(k(.58), k(.16), k(.58), k(1.48), T, seed); fry(k(.56), k(.2), k(.28), k(.44), T * 0.82, seed + 5); break;
+      case 2: noodle([M(.2, .5), C(.2, .1, .82, .1, .82, .48), C(.82, .8, .3, 1.08, .18, 1.42), L(.86, 1.42)], T); break;
+      case 3: noodle([M(.18, .3), C(.3, .06, .84, .1, .8, .44), C(.78, .7, .52, .74, .42, .76), C(.88, .8, .92, 1.16, .76, 1.34), C(.56, 1.56, .22, 1.48, .16, 1.28)], T); break;
+      case 4: fry(k(.66), k(.14), k(.12), k(1.0), T, seed); fry(k(.08), k(1.0), k(.92), k(1.0), T, seed + 2); fry(k(.68), k(.46), k(.68), k(1.48), T, seed + 4); break;
+      case 5: noodle([M(.23, .74), C(.46, .56, .88, .62, .86, 1.0), C(.84, 1.4, .4, 1.52, .16, 1.32)], T); fry(k(.24), k(.14), k(.24), k(.78), T, seed + 1); fry(k(.84), k(.16), k(.22), k(.16), T, seed + 3); break;
+      case 6: tortilla([M(.8, .18), C(.48, .16, .2, .46, .2, 1.0)], T); wrapSlice(k(.5), k(1.1), k(.33)); break;
+      case 7: fry(k(.1), k(.17), k(.9), k(.17), T, seed); fry(k(.86), k(.2), k(.38), k(1.48), T, seed + 6); break;
+      case 8: momo(k(.5), k(1.12), k(.31), k(.31), T * 0.95, false); momo(k(.5), k(.5), k(.25), k(.25), T * 0.88); break;
+      case 9: straw(k(.78), k(.56), k(.62), k(1.5), T * 0.5); lime(k(.48), k(.52), k(.34)); break;
+    }
+  }
+
+  // the count: no leading zeros, each digit pops when it changes
+  const slots = [{ d: -1, t: 0 }, { d: -1, t: 0 }, { d: -1, t: 0 }];
+  function draw(n, now) {
+    const s = String(n), W = cv.width, H = cv.height, S = H / 1.75, gap = S * 0.12, cw = S + gap, total = s.length * cw - gap;
+    x.clearRect(0, 0, W, H);
+    [...s].forEach((ch, i) => {
+      const d = +ch, sl = slots[i];
+      if (sl.d !== d) { sl.d = d; sl.t = now; }
+      const age = Math.min(1, (now - sl.t) / 260), pop = 1 + 0.14 * Math.sin(age * Math.PI) * (1 - age * 0.4);
+      x.save(); x.translate((W - total) / 2 + i * cw + S / 2, H / 2 + S * 0.04); x.scale(pop, pop); x.translate(-S / 2, -S * 0.8);
+      glyph(d, S, i * 11 + d); x.restore();
+    });
+  }
+
+  // progress: the 3D module reports how much has loaded; the count eases toward it
+  const loader = document.getElementById('loader'), pct = document.getElementById('pct');
+  const q = new URLSearchParams(location.search), FREEZE = q.has('loader') ? +q.get('loader') : null;
+  let target = 0, shown = 0, done = false, start = performance.now(), finished = false;
+  window.__load = (f, all) => { target = Math.max(target, Math.min(100, f * 100)); if (all) done = true; };
+  window.__failLoad = () => { done = true; target = 100; };
+  function tick(now) {
+    if (FREEZE !== null) { draw(FREEZE, now); requestAnimationFrame(tick); return; }
+    const minT = Math.min(1, (now - start) / 2200);                 // never faster than 2.2 s, so the food can be seen
+    const goal = Math.min(target, done ? 100 : 99, Math.floor(minT * 100));
+    shown += (goal - shown) * 0.14; const n = Math.min(100, Math.round(shown + (goal - shown > 0.5 ? 0.5 : 0)));
+    draw(n, now); pct.textContent = ` ${n} percent loaded`;
+    if (n >= 100 && done && !finished) { finished = true; setTimeout(() => { loader.classList.add('done'); document.documentElement.classList.add('ready'); window.__revealed = true; }, 380); }
+    if (!finished || now - start < 4000) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  setTimeout(() => { if (!finished) { done = true; target = 100; } }, 15000);    // never trap anyone behind the loader
+})();
+
+/* =====================================================================
+   SCROLL → STAGE. One number, prog 0…1, that the 3D world and the UI both read.
+   stations (this step): welcome · walk · Bun Kumar · walk on
+   ===================================================================== */
+(() => {
+  const runway = document.getElementById('runway'), welcome = document.getElementById('welcome'), hint = document.getElementById('hint');
+  const v1 = document.getElementById('v1'), next = document.getElementById('next'), dots = [...document.querySelectorAll('.trail i')];
+  const S = window.__stage = { prog: 0 };
+  const q = new URLSearchParams(location.search);
+  function onScroll() {
+    const H = innerHeight, max = Math.max(1, runway.offsetHeight - H), pr = Math.max(0, Math.min(1, scrollY / max));
+    S.prog = pr;
+    welcome.style.opacity = String(Math.max(0, 1 - pr / 0.045));
+    hint.style.opacity = String(pr < 0.015 ? 1 : 0);
+    const atShop = pr > 0.44 && pr < 0.74;
+    v1.classList.toggle('on', atShop);
+    next.classList.toggle('on', pr > 0.9);
+    dots[0].classList.toggle('on', pr > 0.3 && pr < 0.8);
+  }
+  addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll);
+  if (q.has('p')) { const go = () => { scrollTo(0, (runway.offsetHeight - innerHeight) * +q.get('p')); onScroll(); }; go(); addEventListener('load', go); }
+  onScroll();
+  document.querySelector('.mark').addEventListener('click', e => { e.preventDefault(); scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+  document.querySelector('.skip').addEventListener('click', e => { e.preventDefault(); scrollTo({ top: runway.offsetHeight, behavior: 'auto' }); });   // Aurum arrives in a later step; for now this jumps to the end of the walk
+})();
+</script>
+<script type="module" src="world.js"></script>
+</body>
+</html>
