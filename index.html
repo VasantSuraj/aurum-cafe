@@ -30,7 +30,7 @@ a{color:inherit}
 
 /* ---------- the 3D world sits behind everything; the runway gives it scroll length ---------- */
 #world{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;background:#241a22}
-#runway{position:relative;height:520vh;z-index:1;pointer-events:none}
+#runway{position:relative;height:1900vh;z-index:1;pointer-events:none}
 
 /* ---------- top bar ---------- */
 .top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:18px var(--pad) 0;pointer-events:none}
@@ -60,6 +60,7 @@ a{color:inherit}
 /* ---------- the verdict card at each rival shop ---------- */
 .verdict{position:fixed;z-index:4;left:var(--pad);top:50%;width:min(380px,calc(100vw - 44px));transform:translate(-18px,-50%);opacity:0;visibility:hidden;transition:opacity .45s ease,transform .6s cubic-bezier(.2,.7,.2,1),visibility 0s linear .45s;
   background:linear-gradient(180deg,rgba(23,16,12,.94),rgba(13,9,7,.94));border:1px solid rgba(228,182,102,.35);border-radius:18px;padding:22px 22px 18px;box-shadow:0 30px 80px rgba(0,0,0,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.verdict.r{left:auto;right:calc(var(--pad) + 28px);transform:translate(18px,-50%)}
 .verdict.on{opacity:1;visibility:visible;transform:translate(0,-50%);transition:opacity .45s ease,transform .6s cubic-bezier(.2,.7,.2,1),visibility 0s}
 .verdict .stop{font-size:10.5px;font-weight:500;letter-spacing:.28em;text-transform:uppercase;color:var(--g-mid);margin:0 0 8px}
 .verdict h2{font-family:var(--serif);font-weight:600;font-size:34px;line-height:1;margin:0 0 4px}
@@ -80,6 +81,7 @@ a{color:inherit}
 /* ---------- progress: five rival stops, then Aurum ---------- */
 .trail{position:fixed;right:var(--pad);top:50%;transform:translateY(-50%);z-index:4;display:flex;flex-direction:column;gap:12px;pointer-events:none;transition:opacity .4s}
 .trail i{width:7px;height:7px;border-radius:50%;background:rgba(245,239,230,.28);transition:background .3s,transform .3s}
+.trail i.done{background:rgba(228,182,102,.45)}
 .trail i.on{background:var(--g-mid);transform:scale(1.35)}
 .trail i.au{width:9px;height:9px;margin-left:-1px;border:1px solid var(--g-mid);background:transparent}
 
@@ -98,6 +100,7 @@ html.no3d .nowebgl{display:grid}
   .hint{white-space:nowrap;bottom:18px}
   .welcome p{max-width:24ch}
   .verdict{left:12px;right:12px;width:auto;top:auto;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateY(24px);padding:18px 16px 14px;border-radius:16px}
+  .verdict.r{right:12px;transform:translateY(24px)}
   .verdict.on{transform:translateY(0)}
   .verdict h2{font-size:28px}
   .verdict .tag{margin-bottom:12px;font-size:16px}
@@ -142,7 +145,7 @@ html.no3d .nowebgl{display:grid}
   <div class="hint" id="hint"><span>Scroll to start walking</span><i></i></div>
 
   <nav class="trail" id="trail" aria-label="Stops on the walk">
-    <i title="Bun Kumar Burgers"></i><i title="Stop 2"></i><i title="Stop 3"></i><i title="Stop 4"></i><i title="Stop 5"></i><i class="au" title="Aurum"></i>
+    <i title="Bun Kumar Burgers"></i><i title="Steamy Sharma's"></i><i title="Wrapunzel Rolls"></i><i title="Kettle Kaka"></i><i title="Noodle Nawab"></i><i class="au" title="Aurum"></i>
   </nav>
 
   <article class="verdict" id="v1" aria-live="polite">
@@ -156,7 +159,51 @@ html.no3d .nowebgl{display:grid}
     <p class="so">Great burger. But we want <b>everything</b> great. Keep walking.</p>
   </article>
 
-  <div class="next" id="next">Next stop: <b>a momo stall</b> that swears it's the best</div>
+  <article class="verdict r" id="v2" aria-live="polite">
+    <p class="stop">Stop 2 of 5</p>
+    <h2>Steamy Sharma's</h2>
+    <p class="tag">Follow the steam. Everyone does.</p>
+    <ul>
+      <li class="yes"><span class="ic" aria-hidden="true">✓</span><div><b>Momos</b><span>Thin skin, juicy inside, chutney with a kick.</span></div><span class="stars" aria-label="5 out of 5">★★★★★</span></li>
+      <li class="no"><span class="ic" aria-hidden="true">✕</span><div><b>Mojito</b><span>Asked for one. Got a warm orange Rasna.</span></div><span class="stars" aria-label="1 out of 5">★☆☆☆☆</span></li>
+    </ul>
+    <p class="so">Great momos. Nothing to wash them down. <b>Keep walking.</b></p>
+  </article>
+
+  <article class="verdict" id="v3" aria-live="polite">
+    <p class="stop">Stop 3 of 5</p>
+    <h2>Wrapunzel Rolls</h2>
+    <p class="tag">Rolled tight, never let down.</p>
+    <ul>
+      <li class="yes"><span class="ic" aria-hidden="true">✓</span><div><b>Rolls</b><span>Flaky paratha, smoky tikka, still hot.</span></div><span class="stars" aria-label="5 out of 5">★★★★★</span></li>
+      <li class="no"><span class="ic" aria-hidden="true">✕</span><div><b>Burger</b><span>“Burger? Boss, this is a roll cart.”</span></div><span class="stars" aria-label="1 out of 5">★☆☆☆☆</span></li>
+    </ul>
+    <p class="so">Great roll. Still no burger. <b>Keep walking.</b></p>
+  </article>
+
+  <article class="verdict r" id="v4" aria-live="polite">
+    <p class="stop">Stop 4 of 5</p>
+    <h2>Kettle Kaka</h2>
+    <p class="tag">Open since before the street had a name.</p>
+    <ul>
+      <li class="yes"><span class="ic" aria-hidden="true">✓</span><div><b>Chai</b><span>Strong, sweet, cardamom on top.</span></div><span class="stars" aria-label="5 out of 5">★★★★★</span></li>
+      <li class="no"><span class="ic" aria-hidden="true">✕</span><div><b>Noodles</b><span>Not on the menu. Not even Maggi.</span></div><span class="stars" aria-label="1 out of 5">★☆☆☆☆</span></li>
+    </ul>
+    <p class="so">Great chai. Nothing to eat with it. <b>Keep walking.</b></p>
+  </article>
+
+  <article class="verdict" id="v5" aria-live="polite">
+    <p class="stop">Stop 5 of 5</p>
+    <h2>Noodle Nawab</h2>
+    <p class="tag">The wok has been on fire since 6 pm.</p>
+    <ul>
+      <li class="yes"><span class="ic" aria-hidden="true">✓</span><div><b>Noodles</b><span>Smoky, chilli-hot, a proper pull.</span></div><span class="stars" aria-label="5 out of 5">★★★★★</span></li>
+      <li class="no"><span class="ic" aria-hidden="true">✕</span><div><b>Fries</b><span>Soggy, limp, gave up halfway.</span></div><span class="stars" aria-label="1 out of 5">★☆☆☆☆</span></li>
+    </ul>
+    <p class="so">Great noodles. Sad fries. <b>Still not everything.</b></p>
+  </article>
+
+  <div class="next" id="next">Five shops, five almost-perfects. <b>Something gold</b> is still open up ahead.</div>
   <div id="runway"></div>
   <span id="aurum" class="sr">Aurum Cafe</span>
 </main>
@@ -323,13 +370,19 @@ html.no3d .nowebgl{display:grid}
   setTimeout(() => { if (!finished) { done = true; target = 100; } }, 15000);    // never trap anyone behind the loader
 })();
 
+/* the walk's timing, shared with world.js: five rival stops, each SEG of the scroll, starting at T0 */
+window.__WALK = { T0: 0.06, SEG: 0.175, STOPS: [
+  { id: 'bun', side: 1, z: -26, kind: 'shop' }, { id: 'momo', side: -1, z: -62, kind: 'shop' }, { id: 'roll', side: 1, z: -98, kind: 'cart' },
+  { id: 'chai', side: -1, z: -134, kind: 'cart' }, { id: 'wok', side: 1, z: -170, kind: 'cart' }] };
+
 /* =====================================================================
    SCROLL → STAGE. One number, prog 0…1, that the 3D world and the UI both read.
-   stations (this step): welcome · walk · Bun Kumar · walk on
+   stations: welcome · five rival stops (card at each) · the walk on toward Aurum
    ===================================================================== */
 (() => {
   const runway = document.getElementById('runway'), welcome = document.getElementById('welcome'), hint = document.getElementById('hint');
-  const v1 = document.getElementById('v1'), next = document.getElementById('next'), dots = [...document.querySelectorAll('.trail i')];
+  const cards = [1, 2, 3, 4, 5].map(i => document.getElementById('v' + i)), next = document.getElementById('next'), dots = [...document.querySelectorAll('.trail i')];
+  const { T0, SEG } = window.__WALK;
   const S = window.__stage = { prog: 0 };
   const q = new URLSearchParams(location.search);
   function onScroll() {
@@ -337,10 +390,9 @@ html.no3d .nowebgl{display:grid}
     S.prog = pr;
     welcome.style.opacity = String(Math.max(0, 1 - pr / 0.045));
     hint.style.opacity = String(pr < 0.015 ? 1 : 0);
-    const atShop = pr > 0.44 && pr < 0.74;
-    v1.classList.toggle('on', atShop);
-    next.classList.toggle('on', pr > 0.9);
-    dots[0].classList.toggle('on', pr > 0.3 && pr < 0.8);
+    cards.forEach((c, i) => { const b = T0 + i * SEG; c.classList.toggle('on', pr > b + 0.07 && pr < b + 0.15); });
+    next.classList.toggle('on', pr > 0.95);
+    dots.slice(0, 5).forEach((d, i) => { const b = T0 + i * SEG; d.classList.toggle('on', pr >= b && pr < b + SEG); d.classList.toggle('done', pr >= b + SEG); });
   }
   addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll);
   if (q.has('p')) { const go = () => { scrollTo(0, (runway.offsetHeight - innerHeight) * +q.get('p')); onScroll(); }; go(); addEventListener('load', go); }

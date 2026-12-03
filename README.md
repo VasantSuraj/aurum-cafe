@@ -9,4 +9,7 @@ A scroll-driven 3D walk down an HSR Layout street at dusk. Every shop is good at
 
 Static site: open with any static server, or GitHub Pages from the repository root.
 
-Step 1: loader, welcome, street, stop 1 (Bun Kumar Burgers).
+Progress
+- Step 1: loader, welcome, street, stop 1 (Bun Kumar Burgers).
+- Step 2: stops 2 to 5 (Steamy Sharma's momos, Wrapunzel Rolls cart, Kettle Kaka chai tapri, Noodle Nawab wok cart), dusk into night along the walk, steam and flames, a pool of four shop lights that follows the walker.
+- Next: Aurum.

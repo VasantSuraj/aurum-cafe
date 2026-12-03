@@ -6,7 +6,7 @@ import sys, os, threading, functools, http.server, socketserver, time
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-WEB, THREE = os.path.join(ROOT, 'web'), os.path.join(ROOT, 'vendor', 'three-src')
+WEB, THREE = os.environ.get('WEB', os.path.join(ROOT, 'web')), os.path.join(ROOT, 'vendor', 'three-src')
 out = sys.argv[1]; os.makedirs(out, exist_ok=True)
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
